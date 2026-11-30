@@ -248,6 +248,10 @@ for TestFlight only when the tag's version is iOS's `MARKETING_VERSION` in
 
 1. Bump `MARKETING_VERSION` in `ios/project.yml` in the version PR when the
    release includes iOS. The build number is the workflow's run number.
+   `project.yml` sets `CFBundleShortVersionString` and `CFBundleVersion`
+   from those two (XcodeGen otherwise writes "1.0" and "1"), and the
+   archive step stops if the app doesn't carry the tag's version and the
+   run number. Builds up to v0.11.0 were all "1.0 (1)" for that reason.
 2. Push the tag as for Android. The `build` job archives the app unsigned
    and holds no secrets.
 3. Approve the `testflight` job (the `app-store` environment). It signs
