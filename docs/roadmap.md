@@ -689,11 +689,13 @@ logged decision.
       voice". (2026-11-30: `requiresOnDeviceRecognition`, and no voice
       where the phone has no on-device recognizer; audio stays in memory.
       The Privacy Center's "Voice" card holds the default.)
-- [ ] P3. Strains: a new parent by name, the offline strain catalog's
+- [x] P3. Strains: a new parent by name, the offline strain catalog's
       suggestions, and "Look up on the web" with its toggle.
-      (2026-11-30, in progress: the catalog bundled from the core's data and
-      its suggestions under the name, "Use" filling only what's empty, and
-      new parents by name created at Save. Left: "Look up on the web".)
+      (2026-11-30: the catalog bundled from the core's data and its
+      suggestions under the name, "Use" filling only what's empty, and new
+      parents by name created at Save; "Look up on the web" with its toggle
+      in Catalogs and the saved sites. Sharing a page back to fill a strain
+      comes with P13, when iOS gets a share extension.)
 - [ ] P4. Insights and shop insights, with Android's thresholds and the
       healthcare reminder.
 - [ ] P5. Spots without location: named spots, purpose types, Re-up Spots

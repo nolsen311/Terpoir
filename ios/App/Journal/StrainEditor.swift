@@ -79,6 +79,7 @@ struct StrainEditor: View {
     @State private var error: String?
     @State private var confirmDelete = false
     @State private var newParentName = ""
+    @AppStorage(WebLookup.key) private var webLookups = false
 
     var body: some View {
         let tracking = repo.tracking()
@@ -132,6 +133,9 @@ struct StrainEditor: View {
                     TextField("Breeder", text: $fields.breeder)
                         .textInputAutocapitalization(.words)
                 }
+            }
+            if webLookups {
+                WebLookupMenu(repo: repo, strain: fields.name)
             }
             if let error {
                 Text(error).foregroundStyle(.red)

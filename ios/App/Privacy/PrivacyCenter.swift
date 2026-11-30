@@ -141,6 +141,19 @@ struct PrivacyCenterView: View {
             ToggleCard(toggle: VoiceSettings.toggle, isOn: isOn(VoiceSettings.toggle), header: "Voice") { on in
                 set(VoiceSettings.toggle, on)
             }
+            ToggleCard(toggle: WebLookup.toggle, isOn: isOn(WebLookup.toggle), header: "Catalogs") { on in
+                set(WebLookup.toggle, on)
+                if !on {
+                    do {
+                        try repo.forgetLookupSites()
+                    } catch {
+                        self.error = "The saved sites couldn't be deleted. Turn it on and off again to retry."
+                    }
+                }
+            }
+            if isOn(WebLookup.toggle) {
+                NavigationLink("Edit lookup sites…") { LookupSitesView(repo: repo) }
+            }
             ToggleCard(toggle: FolderSync.toggle, isOn: isOn(FolderSync.toggle), header: "Sync and keys") { on in
                 set(FolderSync.toggle, on)
             }
