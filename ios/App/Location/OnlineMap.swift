@@ -146,7 +146,9 @@ enum MapGateway {
 /// Sits in MapLibre's session: refuses what the gateway doesn't allow, and
 /// sends the rest through the gateway's own session.
 final class MapGuard: URLProtocol {
-    private var task: URLSessionDataTask?
+    /// The request's copy, sent through the gateway's session. (Not `task`:
+    /// URLProtocol has one of its own.)
+    private var upstream: URLSessionDataTask?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
 
@@ -160,7 +162,7 @@ final class MapGuard: URLProtocol {
         var outgoing = request
         outgoing.setValue("Terpoir", forHTTPHeaderField: "User-Agent")
         outgoing.setValue(nil, forHTTPHeaderField: "Cookie")
-        task = MapGateway.session.dataTask(with: outgoing) { [weak self] data, response, error in
+        upstream = MapGateway.session.dataTask(with: outgoing) { [weak self] data, response, error in
             guard let self else { return }
             if let error {
                 self.client?.urlProtocol(self, didFailWithError: error)
@@ -174,11 +176,11 @@ final class MapGuard: URLProtocol {
             }
             self.client?.urlProtocolDidFinishLoading(self)
         }
-        task?.resume()
+        upstream?.resume()
     }
 
     override func stopLoading() {
-        task?.cancel()
+        upstream?.cancel()
     }
 }
 
