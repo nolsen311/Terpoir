@@ -7,9 +7,10 @@ import TerpoirCore
 
 /// Spots, as on Android (docs/design-decisions.md, "Spots: purpose types,
 /// never relationships"): a name the user picks ("Spot N" by default, never
-/// looked up from a location) and what it's for. A location is optional and
-/// comes with P6; fields this editor doesn't show yet (location, alerts,
-/// phones and licences from receipts) are saved as they were.
+/// looked up from a location) and what it's for. A location is optional:
+/// approximate, or precise only when asked, from one fix taken then. Fields
+/// this editor doesn't show yet (alerts, phones and licences from receipts)
+/// are saved as they were.
 let spotPurposes = ["blaze", "munch", "re_up", "chill"]
 let spotPurposeCategory = "spot_purpose"
 
@@ -36,6 +37,10 @@ struct SpotEditor: View {
     @State private var newPurpose = ""
     @State private var error: String?
     @State private var confirmDelete = false
+    @State private var fix: CurrentLocation.Fix?
+    @State private var locating = false
+    @State private var locationProblem: String?
+    @State private var location: CurrentLocation?
 
     var body: some View {
         let custom = repo.tags(category: spotPurposeCategory)
@@ -61,12 +66,32 @@ struct SpotEditor: View {
                         .disabled(newPurpose.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            Section("Location") {
-                if let kept, kept.latE7 != nil {
-                    Text("Location saved (within about \(kept.accuracyM ?? 0) m).")
+            Section {
+                if let fix {
+                    Text("Location saved (within about \(fix.accuracyM) m).")
                 } else {
                     Text("No location saved. A spot works fine as just a name.")
                 }
+                HStack {
+                    Button { locate(precise: false) } label: { Label("Approximate", systemImage: "location.circle") }
+                        .accessibilityLabel("Use approximate location")
+                    Spacer()
+                    Button { locate(precise: true) } label: { Label("Precise", systemImage: "location.fill") }
+                        .accessibilityLabel("Use precise location")
+                    if fix != nil {
+                        Spacer()
+                        Button(role: .destructive) { fix = nil } label: { Label("Remove", systemImage: "xmark") }
+                            .accessibilityLabel("Remove location")
+                    }
+                }
+                .buttonStyle(.borderless)
+                .disabled(locating)
+                if locating { Text("Finding your location…").font(.footnote) }
+                if let locationProblem { Text(locationProblem).font(.footnote).foregroundStyle(.red) }
+            } header: {
+                Text("Location")
+            } footer: {
+                Text("Taken once, now, and kept only in your encrypted journal. Approximate is enough to know when you're near.")
             }
             if let error {
                 Text(error).foregroundStyle(.red)
@@ -101,8 +126,28 @@ struct SpotEditor: View {
             kept = spot
             name = spot.name
             purposes = spot.purposes
+            if let lat = spot.latE7, let lon = spot.lonE7 {
+                fix = CurrentLocation.Fix(latE7: lat, lonE7: lon, accuracyM: spot.accuracyM ?? 0)
+            }
         } else {
             name = nextSpotName(repo.spots().map(\.data.name))
+        }
+    }
+
+    private func locate(precise: Bool) {
+        let manager = location ?? CurrentLocation()
+        location = manager
+        locating = true
+        locationProblem = nil
+        Task {
+            do {
+                fix = try await manager.get(precise: precise)
+            } catch CurrentLocation.Problem.denied {
+                locationProblem = "Saving where a spot is needs location while Terpoir is open. You can allow it in Settings."
+            } catch {
+                locationProblem = "Couldn't get your location. Try again, or keep the spot as just a name."
+            }
+            locating = false
         }
     }
 
@@ -124,6 +169,9 @@ struct SpotEditor: View {
         )
         spot.name = name.trimmingCharacters(in: .whitespaces)
         spot.purposes = purposes
+        spot.latE7 = fix?.latE7
+        spot.lonE7 = fix?.lonE7
+        spot.accuracyM = fix?.accuracyM
         do {
             try repo.saveSpot(id: id, spot)
             dismiss()

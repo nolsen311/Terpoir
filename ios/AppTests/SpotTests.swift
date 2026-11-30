@@ -47,4 +47,25 @@ final class SpotTests: XCTestCase {
         XCTAssertEqual(saved.latE7, 450_000_000)
         XCTAssertEqual(repo.spots().map(\.id), [id])
     }
+
+    func testFixesAreInTheCoresUnits() {
+        let fix = CurrentLocation.fix(.init(latitude: 45.523064, longitude: -122.676483), accuracy: 64.2)
+        XCTAssertEqual(fix, CurrentLocation.Fix(latE7: 455_230_640, lonE7: -1_226_764_830, accuracyM: 65))
+    }
+
+    func testANearbySpotIsFoundInTheCoreAndFarOnesAreNot() throws {
+        let id = try repo.saveSpot(id: nil, SpotData(
+            name: "Riverside", purposes: [.builtin(slug: "chill")], latE7: 455_230_640, lonE7: -1_226_764_830,
+            accuracyM: 50, radiusM: nil, purchasePrompts: false
+        ))
+        let here = CurrentLocation.Fix(latE7: 455_231_000, lonE7: -1_226_765_000, accuracyM: 30)
+        XCTAssertEqual(repo.spotsNear(here).first?.id, id)
+        let far = CurrentLocation.Fix(latE7: 455_400_000, lonE7: -1_226_765_000, accuracyM: 30)
+        XCTAssertTrue(repo.spotsNear(far).isEmpty)
+    }
+
+    func testShowNearbyIsOffAndKeptWhereTheJournalReadsIt() {
+        XCTAssertFalse(ShowNearby.toggle.defaultOn)
+        XCTAssertEqual("privacy." + ShowNearby.toggle.id, ShowNearby.key)
+    }
 }

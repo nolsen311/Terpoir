@@ -164,6 +164,9 @@ struct PrivacyCenterView: View {
                     }
                 }
             }
+            ToggleCard(toggle: ShowNearby.toggle, isOn: isOn(ShowNearby.toggle), header: "Location") { on in
+                set(ShowNearby.toggle, on)
+            }
             ToggleCard(toggle: FolderSync.toggle, isOn: isOn(FolderSync.toggle), header: "Sync and keys") { on in
                 set(FolderSync.toggle, on)
             }

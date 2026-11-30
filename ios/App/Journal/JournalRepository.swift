@@ -234,6 +234,12 @@ final class JournalRepository: ObservableObject {
 
     func spot(_ id: String) -> SpotData? { try? journal.getSpot(id: id) }
 
+    /// Saved spots near a fix, closest first; decided in the core
+    /// (`Journal::spots_near`). The fix isn't stored.
+    func spotsNear(_ fix: CurrentLocation.Fix) -> [NearbySpot] {
+        (try? journal.spotsNear(latE7: fix.latE7, lonE7: fix.lonE7, accuracyM: fix.accuracyM)) ?? []
+    }
+
     @discardableResult
     func saveSpot(id: String?, _ data: SpotData) throws -> String {
         defer { revision += 1 }

@@ -14,7 +14,7 @@ set -euo pipefail
 # ExportTests (4), PriceTests (3), PurchaseTests (3), StrainTests (4),
 # TrackingTests (5), AutoLockTests (5), PlainExportTests (2),
 # PrivacyCenterTests (3), SymptomTests (2), NoteTests (3), HomeTourTests (4).
-MIN_TESTS=78
+MIN_TESTS=81
 
 cd "$(dirname "$0")/.."
 # The vocabulary labels match the Android app's.
