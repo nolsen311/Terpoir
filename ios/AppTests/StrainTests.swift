@@ -85,4 +85,39 @@ final class StrainTests: XCTestCase {
         XCTAssertNil(repo.brand(id))
         XCTAssertTrue(repo.brands().isEmpty)
     }
+
+    func testTheBundledCatalogIsSearchedOnThePhone() {
+        let found = OfflineCatalog.search("Blue Dre")
+        XCTAssertFalse(found.isEmpty)
+        XCTAssertTrue(found.contains { $0.name == "Blue Dream" }, "\(found.map(\.name))")
+        XCTAssertTrue(OfflineCatalog.search("B").isEmpty)
+    }
+
+    func testUsingACatalogStrainFillsOnlyWhatIsEmpty() {
+        let catalog = CatalogStrainData(
+            name: "Blue Dream", strainType: "sativa", breeder: "DJ Short", parents: ["Blueberry", "Haze"], matchKind: "prefix"
+        )
+        var fields = StrainFields()
+        fields.name = "blue dre"
+        fields.breeder = "Mine"
+        // At the Detailed step: Blueberry is in the journal, Haze isn't.
+        let used = fields.using(catalog, step: .detailed, existing: ["b1", ""])
+        XCTAssertEqual(used.name, "Blue Dream")
+        XCTAssertEqual(used.type, "sativa")
+        XCTAssertEqual(used.breeder, "Mine")
+        XCTAssertEqual(used.lineage, "Blueberry × Haze")
+        XCTAssertEqual(used.parents, ["b1"])
+        XCTAssertEqual(used.newParents, ["Haze"])
+        // At Simple, only the name and type.
+        let simple = StrainFields().using(catalog, step: .simple, existing: ["b1", ""])
+        XCTAssertEqual(simple.lineage, "")
+        XCTAssertTrue(simple.parents.isEmpty && simple.newParents.isEmpty)
+    }
+
+    func testNewParentsAreCreatedOnlyAtSave() throws {
+        XCTAssertEqual(repo.existingStrainIds(named: ["Haze"]), [""])
+        XCTAssertTrue(repo.strains().isEmpty)
+        let ids = try repo.strainIds(named: ["Haze"])
+        XCTAssertEqual(repo.existingStrainIds(named: ["haze"]), ids)
+    }
 }

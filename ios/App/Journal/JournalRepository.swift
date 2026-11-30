@@ -112,6 +112,12 @@ final class JournalRepository: ObservableObject {
         return try journal.saveStrain(id: id, strain: data, nowMs: now)
     }
 
+    /// For each of `names`, the journal's strain by that name, or "" where
+    /// there's none. Nothing is created.
+    func existingStrainIds(named names: [String]) -> [String] {
+        (try? journal.strainIdsNamed(names: names)) ?? names.map { _ in "" }
+    }
+
     /// Strain IDs for `names`: existing strains by the core's name matching,
     /// new ones saved.
     func strainIds(named names: [String]) throws -> [String] {
