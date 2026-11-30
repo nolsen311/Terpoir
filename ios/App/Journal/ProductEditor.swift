@@ -36,6 +36,7 @@ struct ProductEditor: View {
     @State private var confirmDelete = false
     @State private var loggingPurchase = false
     @State private var scanningLabel = false
+    @State private var scanningReceipt = false
     @State private var reading = false
     @State private var scanNote: String?
     @State private var catalogStrains: [CatalogStrainData] = []
@@ -133,6 +134,9 @@ struct ProductEditor: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Label") { scanningLabel = true }
+                        if tracking.shows(.purchases) {
+                            Button("Receipt") { scanningReceipt = true }
+                        }
                     } label: {
                         Image(systemName: "camera")
                     }
@@ -164,6 +168,14 @@ struct ProductEditor: View {
         .sheet(isPresented: $loggingPurchase) {
             if let id {
                 NavigationStack { PurchaseEditor(repo: repo, product: id) }
+            }
+        }
+        // A receipt saves its products and purchase itself, then closes
+        // New product too.
+        .fullScreenCover(isPresented: $scanningReceipt) {
+            ReceiptScanFlow(repo: repo) {
+                scanningReceipt = false
+                dismiss()
             }
         }
         .fullScreenCover(isPresented: $scanningLabel) {

@@ -23,6 +23,7 @@ struct JournalHome: View {
     /// The home tour (HomeTour.swift): once, then from "Show me around".
     @State private var touring = !OnboardingFlags().homeTourSeen
     @State private var sample = false
+    @State private var productsTouring = false
     @ObservedObject private var checkIns = CheckIns.shared
     @AppStorage(FolderSync.key) private var folderSyncOn = false
     @ObservedObject private var spotWatch = SpotWatch.shared
@@ -41,6 +42,8 @@ struct JournalHome: View {
                 DataView(repo: repo, masterWrappedByRecovery: masterWrappedByRecovery) {
                     tab = 0
                     touring = true
+                    // Both tours replay: the Products tour on that tab's next opening.
+                    OnboardingFlags().productsTourSeen = false
                 }
             }
                 .tabItem { Label("Your data", systemImage: "externaldrive") }
@@ -52,7 +55,13 @@ struct JournalHome: View {
                     endTour()
                     sample = true
                 }
+            } else if productsTouring {
+                HomeTourView(steps: productsTourSteps, onDone: endProductsTour)
             }
+        }
+        // The Products tour, the first time that tab opens after the home tour.
+        .onChange(of: tab) { _, shown in
+            if shown == 1, !touring, !OnboardingFlags().productsTourSeen { productsTouring = true }
         }
         .sheet(isPresented: $sample) {
             NavigationStack { SampleSessionView() }
@@ -80,14 +89,16 @@ struct JournalHome: View {
             if spotWatch.canWatch { fix = try? await CurrentLocation().get(precise: false) }
             spotWatch.refresh(repo: repo, near: fix)
         }
-        // A purchase reminder, or "Log a purchase" at a Re-up Spot: purchases
-        // are logged on a product, in Products.
-        .onChange(of: spotWatch.openPurchases) { _, open in
-            if open {
-                tab = 1
-                spotWatch.openPurchases = false
-            }
+        // A purchase reminder, or "Log a purchase" at a Re-up Spot, opens the
+        // receipt scan directly.
+        .fullScreenCover(isPresented: $spotWatch.openPurchases) {
+            ReceiptScanFlow(repo: repo) { spotWatch.openPurchases = false }
         }
+    }
+
+    private func endProductsTour() {
+        productsTouring = false
+        OnboardingFlags().productsTourSeen = true
     }
 
     private func endTour() {

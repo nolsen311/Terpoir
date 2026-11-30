@@ -738,6 +738,11 @@ logged decision.
       photo as the product's picture, and opening lab-results links.)
 - [ ] P11. Scanning receipts: the full review, several products at once;
       Label or Receipt in New product, and the Products tour.
+      (2026-11-30, in progress: Receipt in New product and from "Quick
+      log?"; the shop, date, lines with checkboxes and their matches,
+      "Missing a line?", one purchase saved and names learned; the Products
+      tour. Left: tapping rows on the photo, joining and splitting lines,
+      two-photo receipts, sizes and packs per line.)
 - [x] P12. Sync through a folder (Files, a security-scoped bookmark),
       writing only when something changed. (2026-11-30: the toggle in
       "Sync and keys", off by default; "Choose folder" and "Sync" in "Your

@@ -204,7 +204,7 @@ final class SpotWatch: NSObject, ObservableObject, CLLocationManagerDelegate {
             defaults.removeObject(forKey: key)
             guard promptsOn, since > 0, now.timeIntervalSince1970 - since >= Self.dwell else { return }
             guard markPrompted(id, on: now) else { return }
-            post(Self.promptId, title: "Quick log?", body: "Tap to log the purchase.", after: nil)
+            post(Self.promptId, title: "Quick log?", body: "Tap to scan the receipt.", after: nil)
         }
     }
 
