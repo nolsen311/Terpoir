@@ -685,8 +685,12 @@ logged decision.
       voice".
 - [ ] P3. Strains: a new parent by name, the offline strain catalog's
       suggestions, and "Look up on the web" with its toggle.
-- [ ] P4. Insights and shop insights, with Android's thresholds and the
-      healthcare reminder.
+- [x] P4. Insights and shop insights, with Android's thresholds and the
+      healthcare reminder. (2026-11-30: the Privacy Center's "Insights"
+      toggle, off by default, whose off-action forgets feedback on every
+      device; a lightbulb on Sessions while it's on; the core's insights,
+      shops and "How it usually goes" with their sessions; Dismiss, Seems
+      wrong and Hide per category.)
 - [ ] P5. Spots without location: named spots, purpose types, Re-up Spots
       from purchases, the Spots list on the Products tab.
 - [ ] P6. Location for spots (Core Location, approximate or precise, each
