@@ -138,6 +138,19 @@ struct PrivacyCenterView: View {
             ForEach(KeyboardProtection.toggles) { toggle in
                 ToggleCard(toggle: toggle, isOn: isOn(toggle)) { on in set(toggle, on) }
             }
+            ToggleCard(toggle: WebLookup.toggle, isOn: isOn(WebLookup.toggle), header: "Catalogs") { on in
+                set(WebLookup.toggle, on)
+                if !on {
+                    do {
+                        try repo.forgetLookupSites()
+                    } catch {
+                        self.error = "The saved sites couldn't be deleted. Turn it on and off again to retry."
+                    }
+                }
+            }
+            if isOn(WebLookup.toggle) {
+                NavigationLink("Edit lookup sites…") { LookupSitesView(repo: repo) }
+            }
             ToggleCard(toggle: JournalToggles.symptoms, isOn: isOn(JournalToggles.symptoms), header: "Journal") { on in
                 if on { set(JournalToggles.symptoms, true) } else { askingSymptomsOff = true }
             }

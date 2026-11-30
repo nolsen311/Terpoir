@@ -32,12 +32,17 @@ final class PrivacyCenterTests: XCTestCase {
     }
 
     func testEveryToggleHasItsWholeCard() {
-        let toggles = KeyboardProtection.toggles + [JournalToggles.symptoms]
+        let toggles = KeyboardProtection.toggles + [JournalToggles.symptoms, WebLookup.toggle]
         XCTAssertEqual(Set(toggles.map(\.id)).count, toggles.count)
         for toggle in toggles {
             for text in [toggle.title, toggle.does, toggle.leaves, toggle.who, toggle.undo] {
                 XCTAssertFalse(text.isEmpty, toggle.id)
             }
         }
+    }
+
+    func testTheWebLookupToggleIsOffAndKeptWhereTheStrainEditorReadsIt() {
+        XCTAssertFalse(WebLookup.toggle.defaultOn)
+        XCTAssertEqual("privacy." + WebLookup.toggle.id, WebLookup.key)
     }
 }
