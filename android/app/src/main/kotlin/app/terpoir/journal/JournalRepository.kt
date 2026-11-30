@@ -12,6 +12,7 @@ import app.terpoir.core.LabelName
 import app.terpoir.core.LookupSiteData
 import app.terpoir.core.NearbySpot
 import app.terpoir.core.ProductData
+import app.terpoir.core.ProductMention
 import app.terpoir.core.ProductMatch
 import app.terpoir.core.PurchaseData
 import app.terpoir.core.ReceiptShopMatch
@@ -101,6 +102,9 @@ class JournalRepository(private val journal: Journal, private val clock: () -> L
     suspend fun suggestTags(text: String): List<TagSuggestion> = io { journal.suggestTags(text) }
 
     suspend fun saveSnippet(id: String?, data: SnippetData): String = io { journal.saveSnippet(id, data, now()) }
+
+    /** The user's products that [text] names, for "From what you said" (the core matches them). */
+    suspend fun productsInText(text: String): List<ProductMention> = io { journal.productsInText(text) }
 
     /** "What I track": the data points the user has hidden. */
     suspend fun tracking(): Tracking = io {
