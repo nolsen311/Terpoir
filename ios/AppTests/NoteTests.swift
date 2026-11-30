@@ -87,4 +87,21 @@ final class NoteTests: XCTestCase {
         XCTAssertEqual(quoteSpan(text, 7, 13), "Doozie")
         XCTAssertEqual(quoteSpan(text, 999, 5), "")
     }
+
+    func testSpokenWordsJoinTheNote() {
+        XCTAssertEqual(appendSpoken("", "Half a Doozie"), "Half a Doozie")
+        XCTAssertEqual(appendSpoken("Before bed. ", "Felt sleepy"), "Before bed. Felt sleepy")
+        XCTAssertEqual(appendSpoken("Kept", ""), "Kept")
+    }
+
+    func testOnlyANewNoteListensAndOnlyAfterTheCard() {
+        // Before the first-use card, nothing listens, even from the mic.
+        XCTAssertFalse(VoiceSettings.startsListening(isNew: true, startVoice: true, voiceFirst: true, introSeen: false))
+        // The mic always listens; otherwise the default decides.
+        XCTAssertTrue(VoiceSettings.startsListening(isNew: true, startVoice: true, voiceFirst: false, introSeen: true))
+        XCTAssertTrue(VoiceSettings.startsListening(isNew: true, startVoice: nil, voiceFirst: true, introSeen: true))
+        XCTAssertFalse(VoiceSettings.startsListening(isNew: true, startVoice: nil, voiceFirst: false, introSeen: true))
+        // Opening a saved note never listens.
+        XCTAssertFalse(VoiceSettings.startsListening(isNew: false, startVoice: true, voiceFirst: true, introSeen: true))
+    }
 }
