@@ -43,6 +43,12 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Terpoir
+        # XcodeGen writes "1.0" and "1" here unless told otherwise, which
+        # made every build "1.0 (1)" whatever MARKETING_VERSION and the
+        # workflow's build number said; App Store Connect then refused
+        # v0.11.0's upload as a duplicate.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:
