@@ -165,6 +165,9 @@ private val LABELS: Map<String, Int> = mapOf(
 @Composable
 fun label(slug: String): String = LABELS[slug]?.let { stringResource(it) } ?: slug.replace('_', ' ')
 
+/** Whether this version has a written label for [slug]. */
+internal fun hasLabel(slug: String): Boolean = slug in LABELS
+
 /** The display name of an effect: built-in by slug, custom by its tag's name. */
 @Composable
 fun tagLabel(tag: TagRefData, customNames: Map<String, String>): String = when (tag) {
