@@ -19,15 +19,44 @@ struct JournalHome: View {
         self.masterWrappedByRecovery = masterWrappedByRecovery
     }
 
+    @State private var tab = 0
+    /// The home tour (HomeTour.swift): once, then from "Show me around".
+    @State private var touring = !OnboardingFlags().homeTourSeen
+    @State private var sample = false
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             NavigationStack { SessionsList(repo: repo, onLock: onLock) }
                 .tabItem { Label("Sessions", systemImage: "list.bullet") }
+                .tag(0)
             NavigationStack { ProductsList(repo: repo, onLock: onLock) }
                 .tabItem { Label("Products", systemImage: "leaf") }
-            NavigationStack { DataView(repo: repo, masterWrappedByRecovery: masterWrappedByRecovery) }
+                .tag(1)
+            NavigationStack {
+                DataView(repo: repo, masterWrappedByRecovery: masterWrappedByRecovery) {
+                    tab = 0
+                    touring = true
+                }
+            }
                 .tabItem { Label("Your data", systemImage: "externaldrive") }
+                .tag(2)
         }
+        .overlay {
+            if touring {
+                HomeTourView(onDone: endTour) {
+                    endTour()
+                    sample = true
+                }
+            }
+        }
+        .sheet(isPresented: $sample) {
+            NavigationStack { SampleSessionView() }
+        }
+    }
+
+    private func endTour() {
+        touring = false
+        OnboardingFlags().homeTourSeen = true
     }
 }
 

@@ -37,6 +37,13 @@ struct OnboardingFlags {
         nonmutating set { defaults.set(newValue, forKey: "onboarding.ageGatePassed") }
     }
 
+    /// The home tour was finished or skipped (HomeTour.swift). "Show me
+    /// around" in "Your data" replays it.
+    var homeTourSeen: Bool {
+        get { defaults.bool(forKey: "onboarding.homeTourSeen") }
+        nonmutating set { defaults.set(newValue, forKey: "onboarding.homeTourSeen") }
+    }
+
     /// A journal was created but its backup was neither confirmed nor skipped.
     var backupPending: Bool {
         get { defaults.bool(forKey: "onboarding.backupPending") }
