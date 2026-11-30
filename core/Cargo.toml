@@ -15,6 +15,7 @@ members = [
     "crates/terpoir-catalog",
     "crates/terpoir-ffi",
     "tools/uniffi-bindgen",
+    "tools/notices",
 ]
 
 [workspace.package]

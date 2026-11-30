@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Terpoir-AppStore-exception
+# Copyright (C) 2026 The Terpoir Authors
+# See LICENSING.md for the additional permission under GPLv3 section 7.
+#
+# The iOS app's Swift packages, for its "Open-source licences" screen
+# (docs/design-decisions.md, "Open-source licences"). core/tools/notices
+# reads this with the core's own core/notices.toml (scripts/build-core.sh)
+# and checks it against project.yml: a remote package there without an
+# entry here fails the build, and an entry is listed only while its
+# package is in project.yml. `pin` is the project's pin the texts were
+# taken for; a different pin fails the build until they are updated.
+#
+# Each [[component]]: section, name, version, license (SPDX), url, files
+# (licence texts, relative to this file), spm (the package URL, as in
+# project.yml), pin, and optionally note.
+
+# MapLibre Native for iOS (the map picker, docs/design-decisions.md, "Map
+# picker"): the distribution package's 7.0.0 tag, built from
+# maplibre-native's ios-v7.0.0, whose platform/ios/LICENSE.md lists the
+# code it bundles. Source in notices/README.md.
+[[component]]
+section = "Map"
+name = "MapLibre Native"
+version = "7.0.0"
+license = "BSD-2-Clause"
+url = "https://github.com/maplibre/maplibre-native"
+spm = "https://github.com/maplibre/maplibre-gl-native-distribution"
+pin = "c2e6e6bd24efa037a8ab13463d8ad047b929eb9f"
+files = ["notices/maplibre-native-ios-v7.0.0.md"]

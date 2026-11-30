@@ -297,6 +297,12 @@ without it.
         build time); a reminder to consult a healthcare professional
         (Insights, Targeted symptoms); a disclosure before the camera and
         microphone permission prompts.
+  - [x] Open-source licences on both apps (maintainer, 2026-11-30;
+        `docs/design-decisions.md`, "Open-source licences screen"): every
+        bundled third-party component with its licence text, generated at
+        build time from Cargo.lock, the Android libraries' POMs and
+        `ios/project.yml` (MapLibre, Kushy, the Rust crates, AndroidX and
+        the rest). Android: Settings, About; iOS: "Your data".
   - [ ] F-Droid recipe: builds the OCR AAR with
         `android/ocr-native/build.sh` and sets `terpoir.ocr.aar` for the
         foss build (outline in `android/ocr-native/README.md`); settle

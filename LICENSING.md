@@ -60,6 +60,14 @@ If you modify this program, you may extend this additional permission to your
 version, but you are not obligated to do so. If you do not wish to do so,
 delete this additional permission from your version.
 
+## Third-party notices in the apps
+
+Both apps list every bundled third-party component with its license text
+under "Open-source licences" (Android: Settings, About; iOS: "Your data").
+The lists are generated at build time from the dependency manifests
+(`core/tools/notices`, and `android/app/build.gradle.kts` for the Android
+libraries); see `docs/design-decisions.md`, "Open-source licences screen".
+
 ## Bundled fonts
 
 The Android app bundles the fonts Fraunces and Work Sans. Both are under

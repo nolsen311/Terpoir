@@ -1084,6 +1084,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "terpoir-notices"
+version = "0.1.0"
+dependencies = [
+ "cargo_metadata",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "terpoir-scan"
 version = "0.1.0"
 dependencies = [

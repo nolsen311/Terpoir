@@ -43,6 +43,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.terpoir.R
+import app.terpoir.about.OpenSourceLicencesScreen
 import kotlinx.coroutines.launch
 
 /**
@@ -62,7 +63,8 @@ import kotlinx.coroutines.launch
  * @param settings when set, this is the Settings tab (maintainer,
  *   2026-10-14, option A): titled Settings, with the privacy part first and
  *   these groups (journal and phone settings) after it, then About with the
- *   privacy policy and [version]. Not used in the tour.
+ *   privacy policy, the open-source licences and [version]. Not used in the
+ *   tour.
  */
 @Composable
 fun PrivacyCenterScreen(
@@ -84,6 +86,7 @@ fun PrivacyCenterScreen(
     // The tour's optional question; never stored.
     var threat by remember { mutableStateOf<Threat?>(null) }
     var readingPolicy by remember { mutableStateOf(false) }
+    var readingLicences by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf<PrivacyGroup?>(null) }
     fun run(action: suspend () -> Unit) {
         scope.launch {
@@ -105,6 +108,10 @@ fun PrivacyCenterScreen(
     BackHandler(enabled = section != null) { section = null }
     if (readingPolicy) {
         PrivacyPolicyScreen(onClose = { readingPolicy = false })
+        return
+    }
+    if (readingLicences) {
+        OpenSourceLicencesScreen(onClose = { readingLicences = false })
         return
     }
     // Every section with a toggle or a setting, in display order.
@@ -169,6 +176,8 @@ fun PrivacyCenterScreen(
                 settings?.invoke()
                 SettingsGroup(stringResource(R.string.settings_about)) {
                     SettingsRow(stringResource(R.string.privacy_policy), null) { readingPolicy = true }
+                    HorizontalDivider()
+                    SettingsRow(stringResource(R.string.licences_title), null) { readingLicences = true }
                     HorizontalDivider()
                     SettingsRow(stringResource(R.string.settings_version, version), null, onClick = null)
                 }
