@@ -98,6 +98,11 @@ struct SessionsList: View {
     let onLock: () -> Void
     @State private var editing: EditTarget?
     @AppStorage(InsightsToggle.key) private var insightsOn = false
+    @AppStorage(ShowNearby.key) private var showNearby = false
+    @State private var near: NearbySpot?
+    @State private var needsLocation = false
+    @State private var dismissedSpots: Set<String> = []
+    @State private var location = CurrentLocation()
 
     var body: some View {
         let _ = repo.revision
@@ -108,6 +113,26 @@ struct SessionsList: View {
             repo.sessions().map { TimelineItem.session($0) } + repo.standaloneNotes().map { TimelineItem.note($0) }
         ).sorted { $0.unixMs > $1.unixMs }
         List {
+            // "Show nearby saved spots": one fix when the journal opens.
+            if showNearby, needsLocation {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Showing nearby spots needs location while Terpoir is open.")
+                    Button("Allow location") { Task { await checkNearby(ask: true) } }
+                }
+            }
+            if showNearby, let near, !dismissedSpots.contains(near.id) {
+                HStack {
+                    Text("You're near \(near.name)").font(.headline)
+                    Spacer()
+                    Button { editing = EditTarget(id: nil, spot: near.id) } label: {
+                        Label("Session", systemImage: "square.and.pencil")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Log a session here")
+                }
+                // Dismissed spots are held in memory only.
+                .swipeActions { Button("Dismiss") { dismissedSpots.insert(near.id) } }
+            }
             if timeline.isEmpty {
                 Text("Nothing yet. Tap + to log an entry.").foregroundStyle(.secondary)
             }
@@ -127,6 +152,7 @@ struct SessionsList: View {
             }
         }
         .navigationTitle("Sessions")
+        .task(id: showNearby) { if showNearby { await checkNearby(ask: false) } }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { LockButton(onLock: onLock) }
             if insightsOn {
@@ -149,10 +175,25 @@ struct SessionsList: View {
                 if target.note {
                     NoteEditor(repo: repo, id: target.id)
                 } else {
-                    SessionEditor(repo: repo, id: target.id)
+                    SessionEditor(repo: repo, id: target.id, spotForNew: target.spot)
                 }
             }
         }
+    }
+
+    /// One approximate fix, compared with the spots in the core; nothing is
+    /// kept. Without permission, it asks only when `ask` (the card's button).
+    private func checkNearby(ask: Bool) async {
+        if location.allowed == nil && !ask {
+            needsLocation = true
+            return
+        }
+        needsLocation = false
+        guard let fix = try? await location.get(precise: false) else {
+            needsLocation = location.allowed != true
+            return
+        }
+        near = repo.spotsNear(fix).first
     }
 }
 
@@ -382,6 +423,8 @@ struct CatalogRow: View {
 /// What an editor sheet opens: a record by ID, or a new one (nil).
 struct EditTarget: Identifiable {
     let id: String?
+    /// A new entry's spot, from "You're near".
+    var spot: String?
     var catalog = Catalog.products
     /// Opens a note rather than a session.
     var note = false

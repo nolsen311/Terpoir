@@ -708,8 +708,12 @@ logged decision.
       ones; a saved location is shown and kept), and a Spot picker on an
       entry. Re-up Spots from purchases were already made by hand-logged
       purchases.)
-- [ ] P6. Location for spots (Core Location, approximate or precise, each
-      a pair): "You're near" and logging a session at a spot.
+- [x] P6. Location for spots (Core Location, approximate or precise, each
+      a pair): "You're near" and logging a session at a spot. (2026-11-30:
+      one fix while open, approximate unless "Precise" asks iOS for full
+      accuracy this once; "Show nearby saved spots" in the Privacy Center,
+      off by default, with Android's banner, swipe to dismiss in memory,
+      and "Session" pre-attaching the spot.)
 - [ ] P7. The map picker and address search, each opt-in with its card.
 - [ ] P8. Follow-up check-ins (local notifications, discreet text).
 - [ ] P9. Region alerts and purchase prompts (region monitoring rotating
