@@ -64,6 +64,10 @@ targets:
         # The journal never goes to the Files app or iTunes file sharing.
         UIFileSharingEnabled: false
         LSSupportsOpeningDocumentsInPlace: false
+        # Voice notes (docs/design-decisions.md, "Voice-first new notes"):
+        # on-device recognition only, asked on the first spoken note.
+        NSMicrophoneUsageDescription: Speaking a note uses the microphone. Your iPhone turns it into text on the phone; the recording isn't kept or sent anywhere.
+        NSSpeechRecognitionUsageDescription: Your iPhone's on-device speech recognition turns a spoken note into text. Terpoir never uses online recognition.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.terpoir
