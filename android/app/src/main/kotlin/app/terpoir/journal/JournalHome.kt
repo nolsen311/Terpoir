@@ -32,7 +32,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +42,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -260,6 +259,13 @@ fun JournalHome(
                 scan,
                 screen.id,
                 onOpenProduct = { other -> stack[stack.lastIndex] = Screen.Product(other) },
+                // A new product can come from a receipt instead, while purchases
+                // are tracked: the receipt scan, which may add several.
+                onReceipt = if (screen.id == null && tracking.shows(DataPoint.PURCHASES)) {
+                    { stack[stack.lastIndex] = Screen.Receipt }
+                } else {
+                    null
+                },
                 onDone = pop,
             )
             Screen.Receipt -> ReceiptScreen(repo, scan, pop)
@@ -304,60 +310,42 @@ fun JournalHome(
                     }
                 },
                 floatingActionButton = {
-                    // Products: "New" for whichever list is showing.
+                    // One round + on every tab that adds (docs/design-decisions.md,
+                    // "One add button"): on Products, "New" for whichever list is
+                    // showing; scanning a receipt is in New product.
                     if (tab == Tab.PRODUCTS) {
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            // Scanning a receipt is the products list's second action
-                            // (maintainer, 2026-10-15), while purchases are tracked.
-                            if (catalog == Catalog.PRODUCTS && tracking.shows(DataPoint.PURCHASES)) {
-                                SmallFloatingActionButton(onClick = { stack.add(Screen.Receipt) }) {
-                                    Icon(painterResource(R.drawable.ic_scan), contentDescription = stringResource(R.string.scan_receipt))
-                                }
-                            }
-                            ExtendedFloatingActionButton(
-                                onClick = {
-                                    stack.add(
-                                        when (catalog) {
-                                            Catalog.PRODUCTS -> Screen.Product(null)
-                                            Catalog.STRAINS -> Screen.Strain(null)
-                                            Catalog.BRANDS -> Screen.Brand(null)
-                                            Catalog.SPOTS -> Screen.Spot(null)
-                                        },
-                                    )
-                                },
-                                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            when (catalog) {
-                                                Catalog.PRODUCTS -> R.string.product_new
-                                                Catalog.STRAINS -> R.string.strain_new
-                                                Catalog.BRANDS -> R.string.brand_new
-                                                Catalog.SPOTS -> R.string.spot_new
-                                            },
-                                        ),
-                                    )
-                                },
+                        FloatingActionButton(
+                            onClick = {
+                                stack.add(
+                                    when (catalog) {
+                                        Catalog.PRODUCTS -> Screen.Product(null)
+                                        Catalog.STRAINS -> Screen.Strain(null)
+                                        Catalog.BRANDS -> Screen.Brand(null)
+                                        Catalog.SPOTS -> Screen.Spot(null)
+                                    },
+                                )
+                            },
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_add),
+                                contentDescription = stringResource(
+                                    when (catalog) {
+                                        Catalog.PRODUCTS -> R.string.product_new
+                                        Catalog.STRAINS -> R.string.strain_new
+                                        Catalog.BRANDS -> R.string.brand_new
+                                        Catalog.SPOTS -> R.string.spot_new
+                                    },
+                                ),
                             )
                         }
                     }
+                    // On the journal, a new entry: a note is part of it.
                     if (tab == Tab.JOURNAL) {
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            // A note is the secondary action (maintainer, 2026-10-15);
-                            // it still opens by voice unless the user chose typing.
-                            SmallFloatingActionButton(
-                                onClick = { stack.add(Screen.Note(null)) },
-                                modifier = Modifier.tourTarget(tourSpots, TourTarget.NEW_NOTE),
-                            ) {
-                                Icon(painterResource(R.drawable.ic_note_add), contentDescription = stringResource(R.string.note_new))
-                            }
-                            // A new session is the main action.
-                            ExtendedFloatingActionButton(
-                                onClick = { stack.add(Screen.Session(null)) },
-                                modifier = Modifier.tourTarget(tourSpots, TourTarget.NEW_SESSION),
-                                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                                text = { Text(stringResource(R.string.session_new)) },
-                            )
+                        FloatingActionButton(
+                            onClick = { stack.add(Screen.Session(null)) },
+                            modifier = Modifier.tourTarget(tourSpots, TourTarget.NEW_ENTRY),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.session_new))
                         }
                     }
                 },

@@ -86,6 +86,7 @@ fun ProductEditor(
     id: String?,
     onOpenProduct: (String) -> Unit,
     onDone: () -> Unit,
+    onReceipt: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val tracking = LocalTracking.current
@@ -187,16 +188,6 @@ fun ProductEditor(
     camera?.let { kind ->
         val close = { camera = null }
         when (kind) {
-            ProductScan.CODE -> CameraScreen(
-                mode = CaptureMode.CODE,
-                title = stringResource(R.string.scan_code),
-                hint = stringResource(R.string.scan_code_hint),
-                onClose = close,
-                onCode = { code ->
-                    camera = null
-                    scope.launch { addCode(code) }
-                },
-            )
             ProductScan.LABEL -> TextEngineGate(scan.scanner, stringResource(R.string.scan_label), close) {
                 CameraScreen(
                     mode = CaptureMode.PHOTO,
@@ -322,22 +313,32 @@ fun ProductEditor(
                 }
             }
         },
-        // One "Scan" button for the label or the package code (maintainer, 2026-10-15).
+        // One camera button: the label (whose codes are read too), or, for a
+        // new product, a whole receipt (docs/design-decisions.md, "One add
+        // button"). With only the label to offer, it opens the label scan.
         floatingActionButton = {
             var choosing by remember { mutableStateOf(false) }
             Box {
-                FloatingActionButton(onClick = { if (!reading) choosing = true }) {
+                FloatingActionButton(
+                    onClick = {
+                        if (!reading) {
+                            if (onReceipt == null) camera = ProductScan.LABEL else choosing = true
+                        }
+                    },
+                ) {
                     Icon(painterResource(R.drawable.ic_scan), contentDescription = stringResource(R.string.product_scan))
                 }
                 DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.scan_label)) }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.scan_choice_label)) }, onClick = {
                         choosing = false
                         camera = ProductScan.LABEL
                     })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.scan_code)) }, onClick = {
-                        choosing = false
-                        camera = ProductScan.CODE
-                    })
+                    onReceipt?.let { receipt ->
+                        DropdownMenuItem(text = { Text(stringResource(R.string.scan_choice_receipt)) }, onClick = {
+                            choosing = false
+                            receipt()
+                        })
+                    }
                 }
             }
         },
@@ -697,7 +698,7 @@ fun ProductEditor(
     }
 }
 
-private enum class ProductScan { LABEL, CODE }
+private enum class ProductScan { LABEL }
 
 /** "Merge with…" in the product editor: the other product, and whether this one is kept. */
 private data class EditorMerge(val otherId: String, val otherName: String, val keepThis: Boolean)

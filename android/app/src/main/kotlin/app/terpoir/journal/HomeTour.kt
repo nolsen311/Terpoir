@@ -58,15 +58,14 @@ import app.terpoir.R
  * saved. It shows once, after setup, and again from Settings, "Show me
  * around".
  */
-enum class TourTarget { NEW_SESSION, NEW_NOTE, PRODUCTS_TAB, SETTINGS_TAB }
+enum class TourTarget { NEW_ENTRY, PRODUCTS_TAB, SETTINGS_TAB }
 
 /** One step: what it rings (none for the closing step) and its words. */
 data class TourStep(val target: TourTarget?, @StringRes val title: Int, @StringRes val body: Int)
 
 /** The steps, in order; the last rings nothing and offers the sample session. */
 val TOUR_STEPS = listOf(
-    TourStep(TourTarget.NEW_SESSION, R.string.tour_session_title, R.string.tour_session_body),
-    TourStep(TourTarget.NEW_NOTE, R.string.tour_note_title, R.string.tour_note_body),
+    TourStep(TourTarget.NEW_ENTRY, R.string.tour_entry_title, R.string.tour_entry_body),
     TourStep(TourTarget.PRODUCTS_TAB, R.string.tour_products_title, R.string.tour_products_body),
     TourStep(TourTarget.SETTINGS_TAB, R.string.tour_settings_title, R.string.tour_settings_body),
     TourStep(null, R.string.tour_try_title, R.string.tour_try_body),
