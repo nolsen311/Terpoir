@@ -25,6 +25,12 @@ enum OfflineCatalog {
         return catalog.search(query: q, limit: suggestions)
     }
 
+    /// Catalog strains a scanned label names in full that the journal
+    /// lacks (`exclude`), longest first, at most three (as on Android).
+    static func findInLabel(_ text: String, exclude: [String]) -> [CatalogStrainData] {
+        load()?.findInLabel(text: text, exclude: exclude, limit: suggestions) ?? []
+    }
+
     private static func load() -> StrainCatalog? {
         if !tried {
             tried = true

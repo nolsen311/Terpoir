@@ -737,7 +737,11 @@ logged decision.
       (2026-11-30, in progress: "Notify me at my spots" and "Purchase
       reminders", discreet, with the nearest 20 regions replaced at each
       unlock and edit. Left: the Named and Rich alert tiers.)
-- [ ] P10. Scanning labels and codes (Vision and VisionKit, on the phone).
+- [x] P10. Scanning labels and codes (Vision and VisionKit, on the phone).
+      (2026-11-30: New product's Label scan, one in-memory photo read by
+      Vision for text and codes, parsed by the core; the product editor's
+      potency, terpenes, batch, package date and codes. Not yet: the label
+      photo as the product's picture, and opening lab-results links.)
 - [ ] P11. Scanning receipts: the full review, several products at once;
       Label or Receipt in New product, and the Products tour.
 - [x] P12. Sync through a folder (Files, a security-scoped bookmark),

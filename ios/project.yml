@@ -89,6 +89,9 @@ targets:
         NSLocationWhenInUseUsageDescription: Terpoir uses your location only when you ask, to save where a spot is or to show a saved spot you're near. It stays on your iPhone, encrypted in your journal.
         NSLocationTemporaryUsageDescriptionDictionary:
           PreciseSpot: You asked for a precise location for this spot.
+        # Label and receipt scans (docs/design-decisions.md, "Rapid product
+        # entry"): one photo, read on the phone and kept only in memory.
+        NSCameraUsageDescription: Scanning a label or a receipt takes one photo, which your iPhone reads on the phone. The photo isn't saved or sent anywhere.
         # "Notify me at my spots" and "Purchase reminders" (opt-in): iOS
         # watches up to 20 saved places so it can tell Terpoir when you stop.
         NSLocationAlwaysAndWhenInUseUsageDescription: Only if you turn on "Notify me at my spots" or "Purchase reminders", iOS watches up to 20 of your saved spots so Terpoir can ask "Did you hit a spot?" or "Quick log?" when you stop there. Your location stays on your iPhone.
