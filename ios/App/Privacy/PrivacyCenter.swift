@@ -175,6 +175,9 @@ struct PrivacyCenterView: View {
                     }
                 }
             }
+            ToggleCard(toggle: ShowNearby.toggle, isOn: isOn(ShowNearby.toggle), header: "Location") { on in
+                set(ShowNearby.toggle, on)
+            }
             ToggleCard(toggle: CheckIns.toggle, isOn: isOn(CheckIns.toggle), header: "Notifications") { on in
                 set(CheckIns.toggle, on)
             }
