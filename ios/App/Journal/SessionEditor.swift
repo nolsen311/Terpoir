@@ -16,6 +16,8 @@ import TerpoirCore
 struct SessionEditor: View {
     @ObservedObject var repo: JournalRepository
     let id: String?
+    /// A new entry logged from "You're near": its spot, pre-attached.
+    var spotForNew: String?
     @Environment(\.dismiss) private var dismiss
 
     @State private var loaded: SessionData?
@@ -266,6 +268,7 @@ struct SessionEditor: View {
             savedId = id
             refreshNotes()
         }
+        if id == nil, loaded == nil, spot.isEmpty, let spotForNew { spot = spotForNew }
         guard let id, loaded == nil, let session = repo.session(id) else { return }
         loaded = session
         when = Date(timeIntervalSince1970: Double(session.when.unixMs) / 1000)

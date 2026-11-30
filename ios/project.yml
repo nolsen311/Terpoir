@@ -68,6 +68,11 @@ targets:
         # on-device recognition only, asked on the first spoken note.
         NSMicrophoneUsageDescription: Speaking a note uses the microphone. Your iPhone turns it into text on the phone; the recording isn't kept or sent anywhere.
         NSSpeechRecognitionUsageDescription: Your iPhone's on-device speech recognition turns a spoken note into text. Terpoir never uses online recognition.
+        # Spots (docs/design-decisions.md, "Location and saved spots"): one
+        # fix while the app is open, approximate unless precise is asked for.
+        NSLocationWhenInUseUsageDescription: Terpoir uses your location only when you ask, to save where a spot is or to show a saved spot you're near. It stays on your iPhone, encrypted in your journal.
+        NSLocationTemporaryUsageDescriptionDictionary:
+          PreciseSpot: You asked for a precise location for this spot.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.terpoir

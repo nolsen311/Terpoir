@@ -164,6 +164,9 @@ struct PrivacyCenterView: View {
                     }
                 }
             }
+            ToggleCard(toggle: ShowNearby.toggle, isOn: isOn(ShowNearby.toggle), header: "Location") { on in
+                set(ShowNearby.toggle, on)
+            }
             ToggleCard(toggle: JournalToggles.symptoms, isOn: isOn(JournalToggles.symptoms), header: "Journal") { on in
                 if on { set(JournalToggles.symptoms, true) } else { askingSymptomsOff = true }
             }
