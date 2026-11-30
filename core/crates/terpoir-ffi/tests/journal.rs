@@ -12,9 +12,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use terpoir_ffi::{
     BrandData, CannabinoidAmountData, CoreError, ExportArchive, IdentifierData, InsightFeedback,
-    Journal, LocalTimeData, NewKeys, PackageSizeData, ProductData, ProductLineData, PurchaseData,
-    PurchaseLineData, RecordType, SessionData, SnippetData, SpotData, StrainCatalog, StrainData,
-    SymptomData, TagData, TagIntensity, TagProvenance, TagRefData, TerpeneLevelData,
+    Journal, LocalTimeData, NewKeys, PackageSizeData, ProductData, ProductLineData, ProductMention,
+    PurchaseData, PurchaseLineData, RecordType, SessionData, SnippetData, SpotData, StrainCatalog,
+    StrainData, SymptomData, TagData, TagIntensity, TagProvenance, TagRefData, TerpeneLevelData,
     TimelineLevelData, check_export_archive, check_in_minutes_for_methods, check_recovery_key,
     create_keys, keys_for_restore, lookup_address, lookup_template_from_example,
     lookup_template_valid, master_key_from_recovery, read_export_archive, readable_blobs,
@@ -3551,4 +3551,96 @@ fn a_new_purchase_unarchives_its_products() {
         .unwrap();
     journal.save_purchase(Some(id), purchase, 4).unwrap();
     assert!(journal.get_product(product).unwrap().unwrap().archived);
+}
+
+#[test]
+fn notes_suggest_the_products_they_name() {
+    let keys = create_keys().unwrap();
+    let dir = Device::new();
+    let journal = dir.open(&keys).unwrap();
+    let brand = journal
+        .save_brand(
+            None,
+            BrandData {
+                name: "Green Revolution".into(),
+            },
+            1,
+        )
+        .unwrap();
+    let strain = journal
+        .save_strain(
+            None,
+            StrainData {
+                name: "Pink Diesel".into(),
+                lineage: None,
+                terpenes: vec![],
+                strain_type: None,
+                terpene_levels: vec![],
+                parents: vec![],
+                cannabinoids: vec![],
+                breeder: None,
+            },
+            2,
+        )
+        .unwrap();
+    let product =
+        |name: &str, brand: Option<String>, strains: Vec<String>, archived: bool| ProductData {
+            name: name.into(),
+            form: None,
+            brand,
+            strains,
+            thc_milli: None,
+            thc_unit: None,
+            cbd_milli: None,
+            cbd_unit: None,
+            terpenes: vec![],
+            batch: None,
+            package_date_day: None,
+            identifiers: vec![],
+            shops: vec![],
+            cannabinoids: vec![],
+            subtype: None,
+            default_size: None,
+            receipt_names: vec![],
+            archived,
+        };
+    let doozies = journal
+        .save_product(
+            None,
+            product("Doozies", Some(brand.clone()), vec![], false),
+            3,
+        )
+        .unwrap();
+    let fog = journal
+        .save_product(None, product("Super Fog", None, vec![strain], false), 4)
+        .unwrap();
+    journal
+        .save_product(None, product("Old Gummies", None, vec![], true), 5)
+        .unwrap();
+
+    let text = "Half a doozie, then some pink diesel. Old gummies too.";
+    let found = journal.products_in_text(text.into()).unwrap();
+    let got: Vec<&str> = found.iter().map(|m| m.id.as_str()).collect();
+    // By its own name (singular), by its only strain; archived left out.
+    assert_eq!(got, [doozies.as_str(), fog.as_str()]);
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let span =
+        |m: &ProductMention| String::from_utf16(&units[m.start as usize..m.end as usize]).unwrap();
+    assert_eq!(span(&found[0]), "doozie");
+    assert_eq!(span(&found[1]), "pink diesel");
+    // The brand and name together count as one mention.
+    let found = journal
+        .products_in_text("Green Revolution Doozies again".into())
+        .unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        span_of("Green Revolution Doozies again", &found[0]),
+        "Green Revolution Doozies"
+    );
+    assert!(journal.products_in_text(String::new()).unwrap().is_empty());
+}
+
+fn span_of(text: &str, m: &ProductMention) -> String {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    String::from_utf16(&units[m.start as usize..m.end as usize]).unwrap()
 }

@@ -56,8 +56,8 @@ pub use insights::{
     TimelineInsightData,
 };
 pub use journal::{
-    ImportResult, Journal, LabelName, NearbySpot, ProductMatch, PromptFence, ReceiptShopMatch,
-    RecordType, ScanSuggestion, SyncBlob, TagSuggestion,
+    ImportResult, Journal, LabelName, NearbySpot, ProductMatch, ProductMention, PromptFence,
+    ReceiptShopMatch, RecordType, ScanSuggestion, SyncBlob, TagSuggestion,
 };
 pub use keys::{
     NewKeys, PassphraseWrapped, RotatedKeys, check_recovery_key, create_keys,
