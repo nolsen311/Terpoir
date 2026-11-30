@@ -1706,6 +1706,21 @@ impl Journal {
         })
     }
 
+    /// A fingerprint of what `export_sync_blobs` would write (hex), to
+    /// skip a sync's upload when nothing changed: equal fingerprints mean
+    /// the same records (`terpoir_sync::state_fingerprint`). Taken over
+    /// ciphertext only. A merge that changed a record changes it too.
+    ///
+    /// # Errors
+    ///
+    /// `Locked` or `Storage`.
+    pub fn sync_state_fingerprint(&self) -> Result<String> {
+        self.with(|u| {
+            let digest = terpoir_sync::state_fingerprint(&u.store)?;
+            Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
+        })
+    }
+
     /// The whole journal as an encrypted export archive (see
     /// `read_export_archive`): `master_wrapped_by_recovery` (as stored on
     /// this device) plus every sync blob, so only the recovery key opens it.

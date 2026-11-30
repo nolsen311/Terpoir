@@ -300,6 +300,45 @@ pub fn export_blobs(
     Ok(blobs)
 }
 
+/// A fingerprint of what [`export_blobs`] would write: every deletion
+/// marker, sealed record and record kept for a newer app, as stored. A
+/// record's stored form changes only when it is written (a local edit, or
+/// a merge that changed it), so equal fingerprints mean an export would
+/// carry exactly the same records, and a sync target that already holds
+/// this device's export needn't be written again. Taken over ciphertext
+/// only: it reveals nothing about the journal.
+///
+/// # Errors
+///
+/// Store errors.
+pub fn state_fingerprint(store: &Store) -> Result<[u8; 32]> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(b"terpoir-sync-state-v1");
+    for id in store.deletion_markers()? {
+        hash.update([0u8]);
+        hash.update(id.as_bytes());
+    }
+    for id in store.all_ids()? {
+        let Some(sealed) = store.sealed(&id)? else {
+            continue;
+        };
+        hash.update([1u8]);
+        hash.update(sealed.id.as_bytes());
+        hash.update(sealed.wrapped_key.as_bytes());
+        hash.update((sealed.ciphertext.len() as u64).to_be_bytes());
+        hash.update(&sealed.ciphertext);
+    }
+    for record in store.pending()? {
+        hash.update([2u8, record.kind_code]);
+        hash.update(record.id.as_bytes());
+        hash.update(record.wrapped_key.as_bytes());
+        hash.update((record.ciphertext.len() as u64).to_be_bytes());
+        hash.update(&record.ciphertext);
+    }
+    Ok(hash.finalize().into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
