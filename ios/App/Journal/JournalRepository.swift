@@ -232,6 +232,14 @@ final class JournalRepository: ObservableObject {
             .sorted { $0.data.name.localizedCaseInsensitiveCompare($1.data.name) == .orderedAscending }
     }
 
+    func spot(_ id: String) -> SpotData? { try? journal.getSpot(id: id) }
+
+    @discardableResult
+    func saveSpot(id: String?, _ data: SpotData) throws -> String {
+        defer { revision += 1 }
+        return try journal.saveSpot(id: id, spot: data, nowMs: now)
+    }
+
     /// A shop known only by its name: a spot with Android's "Re-up" purpose
     /// and no location (as a receipt's new shop is saved on Android).
     @discardableResult

@@ -230,7 +230,7 @@ struct SessionRow: View {
 
 /// The Products tab's lists, as Android's catalog switcher (Spots come later).
 enum Catalog: String, CaseIterable, Identifiable {
-    case products = "Products", strains = "Strains", brands = "Brands"
+    case products = "Products", strains = "Strains", brands = "Brands", spots = "Spots"
     var id: Self { self }
 }
 
@@ -253,6 +253,7 @@ struct ProductsList: View {
             case .products: productRows
             case .strains: strainRows
             case .brands: brandRows
+            case .spots: spotRows
             }
         }
         .navigationTitle(catalog.rawValue)
@@ -273,6 +274,7 @@ struct ProductsList: View {
                 case .products: ProductEditor(repo: repo, id: target.id)
                 case .strains: StrainEditor(repo: repo, id: target.id)
                 case .brands: BrandEditor(repo: repo, id: target.id)
+                case .spots: SpotEditor(repo: repo, id: target.id)
                 }
             }
         }
@@ -286,6 +288,7 @@ struct ProductsList: View {
             case .products: return true
             case .strains: return tracking.shows(.strain)
             case .brands: return tracking.shows(.brand)
+            case .spots: return true
             }
         }
     }
@@ -295,6 +298,7 @@ struct ProductsList: View {
         case .products: return "New product"
         case .strains: return "New strain"
         case .brands: return "New brand"
+        case .spots: return "New spot"
         }
     }
 
@@ -336,6 +340,19 @@ struct ProductsList: View {
         ForEach(strains, id: \.id) { strain in
             CatalogRow(name: strain.data.name, detail: strain.data.strainType.map(label) ?? "") {
                 editing = EditTarget(id: strain.id, catalog: .strains)
+            }
+        }
+    }
+
+    @MainActor @ViewBuilder private var spotRows: some View {
+        let spots = repo.spots()
+        let custom = Dictionary(uniqueKeysWithValues: repo.tags(category: spotPurposeCategory).map { ($0.id, $0.data.name) })
+        if spots.isEmpty {
+            Text("No spots yet. Tap + to add one.").foregroundStyle(.secondary)
+        }
+        ForEach(spots, id: \.id) { spot in
+            CatalogRow(name: spot.data.name, detail: spot.data.purposes.map { tagLabel($0, custom) }.joined(separator: ", ")) {
+                editing = EditTarget(id: spot.id, catalog: .spots)
             }
         }
     }
