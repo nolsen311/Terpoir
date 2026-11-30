@@ -44,6 +44,13 @@ struct OnboardingFlags {
         nonmutating set { defaults.set(newValue, forKey: "onboarding.homeTourSeen") }
     }
 
+    /// The Products tour was finished or skipped; "Show me around" replays
+    /// it with the home tour.
+    var productsTourSeen: Bool {
+        get { defaults.bool(forKey: "onboarding.productsTourSeen") }
+        nonmutating set { defaults.set(newValue, forKey: "onboarding.productsTourSeen") }
+    }
+
     /// A journal was created but its backup was neither confirmed nor skipped.
     var backupPending: Bool {
         get { defaults.bool(forKey: "onboarding.backupPending") }

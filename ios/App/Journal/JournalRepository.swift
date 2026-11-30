@@ -115,6 +115,30 @@ final class JournalRepository: ObservableObject {
         (try? journal.findProducts(name: name, brand: brand, codes: codes)) ?? []
     }
 
+    /// The saved shop a receipt's header names, by name, phone or licence
+    /// number (`Journal::match_receipt_shop`); location is never used.
+    func matchReceiptShop(rows: [String]) -> ReceiptShopMatch? {
+        try? journal.matchReceiptShop(rows: rows)
+    }
+
+    /// Products, brands and strains a receipt line may be, best first; an
+    /// `exact` product is one this line was linked to before.
+    func suggestForReceiptItem(_ text: String, spot: String?) -> [ScanSuggestion] {
+        (try? journal.suggestForReceiptItem(text: text, spot: spot)) ?? []
+    }
+
+    /// Links a receipt line's text to a product, so the next receipt
+    /// printing it links on its own.
+    func learnReceiptName(product: String, line: String) throws {
+        try journal.learnReceiptName(product: product, lineText: line, nowMs: now)
+    }
+
+    /// Keeps a confirmed shop's phone and licence numbers from its receipt.
+    func rememberReceiptShop(spot: String, rows: [String]) throws {
+        defer { revision += 1 }
+        _ = try journal.rememberReceiptShop(spot: spot, rows: rows, nowMs: now)
+    }
+
     /// The journal's brands and strains a label names in full.
     func namesOnLabel(_ text: String) -> [LabelName] {
         (try? journal.namesOnLabel(text: text)) ?? []

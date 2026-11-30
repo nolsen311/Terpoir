@@ -16,6 +16,8 @@ enum TourTarget: Equatable {
     case newEntry
     /// A tab of the tab bar, by its index.
     case tab(Int)
+    /// Any control, by its accessibility label.
+    case control(String)
 }
 
 struct TourStep {
@@ -30,6 +32,27 @@ let homeTabCount = 3
 /// The home tabs' titles, as JournalHome labels them.
 let homeTabTitles = ["Sessions", "Products", "Your data"]
 
+/// The Products tab's tour, the first time it opens (as Android's, three
+/// steps): its lists, the + (with Label or Receipt in a new product), and
+/// the offline catalog on Strains. The last closes it with "Got it".
+let productsTourSteps = [
+    TourStep(
+        target: nil,
+        title: "Four lists",
+        body: "Products, strains, brands and spots. Switch between them at the top."
+    ),
+    TourStep(
+        target: .control("New product"),
+        title: "Add one",
+        body: "Tap + to add to the list showing. In a new product, the camera reads a label or a whole receipt, on your phone."
+    ),
+    TourStep(
+        target: nil,
+        title: "A catalog of strains",
+        body: "New strain suggests names from a catalog on your phone as you type. Nothing is looked up online."
+    ),
+]
+
 let tourSteps = [
     TourStep(
         target: .newEntry,
@@ -39,7 +62,7 @@ let tourSteps = [
     TourStep(
         target: .tab(1),
         title: "Your shelf",
-        body: "Products, strains and brands you can come back to."
+        body: "Products, strains, brands and spots. We'll show you around when you open it."
     ),
     TourStep(
         target: .tab(2),
@@ -58,6 +81,7 @@ func tourLabel(_ target: TourTarget) -> String {
     switch target {
     case .newEntry: return "New entry"
     case let .tab(index): return homeTabTitles[index]
+    case let .control(label): return label
     }
 }
 
@@ -94,15 +118,17 @@ private func keyWindow() -> UIWindow? {
 
 /// The tour over the home screen. Taps outside the bubble do nothing.
 struct HomeTourView: View {
+    var steps = tourSteps
     let onDone: () -> Void
-    let onSample: () -> Void
+    /// The last step's sample session; without one it ends with "Got it".
+    var onSample: (() -> Void)?
     @State private var index = 0
     /// The current step's control, found on screen.
     @State private var target: CGRect?
 
     var body: some View {
         GeometryReader { geo in
-            let step = tourSteps[index]
+            let step = steps[index]
             let size = CGSize(
                 width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
                 height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
@@ -148,19 +174,24 @@ struct HomeTourView: View {
     }
 
     private func bubble(step: TourStep) -> some View {
-        let last = index == tourSteps.count - 1
+        let last = index == steps.count - 1
         return VStack(alignment: .leading, spacing: 8) {
-            Text("\(index + 1) of \(tourSteps.count)")
+            Text("\(index + 1) of \(steps.count)")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color(red: 0.62, green: 0.83, blue: 0.67))
             Text(step.title).font(.title3.weight(.semibold))
             Text(step.body).font(.subheadline)
             HStack {
-                Button(last ? "Done" : "Skip", action: onDone)
-                Spacer()
-                if last {
-                    Button("Try a sample", action: onSample).buttonStyle(.borderedProminent)
+                if last, onSample == nil {
+                    Spacer()
+                    Button("Got it", action: onDone).buttonStyle(.borderedProminent)
                 } else {
+                    Button(last ? "Done" : "Skip", action: onDone)
+                    Spacer()
+                }
+                if last, let onSample {
+                    Button("Try a sample", action: onSample).buttonStyle(.borderedProminent)
+                } else if !last {
                     Button("Next") { index += 1 }.buttonStyle(.borderedProminent)
                 }
             }
