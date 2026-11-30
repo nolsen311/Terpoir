@@ -181,6 +181,12 @@ struct PrivacyCenterView: View {
             ToggleCard(toggle: ShowNearby.toggle, isOn: isOn(ShowNearby.toggle), header: "Location") { on in
                 set(ShowNearby.toggle, on)
             }
+            ToggleCard(toggle: OnlineMap.toggle, isOn: isOn(OnlineMap.toggle)) { on in
+                set(OnlineMap.toggle, on)
+            }
+            if isOn(OnlineMap.toggle) {
+                MapProviderSection(repo: repo)
+            }
             ToggleCard(toggle: AddressSearch.toggle, isOn: isOn(AddressSearch.toggle)) { on in
                 set(AddressSearch.toggle, on)
             }

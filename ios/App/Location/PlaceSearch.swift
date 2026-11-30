@@ -59,7 +59,8 @@ enum SearchGateway {
         return data
     }
 
-    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    /// Refuses every redirect, which would leave the checked host.
+    final class NoRedirects: NSObject, URLSessionTaskDelegate {
         func urlSession(
             _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
             newRequest request: URLRequest
