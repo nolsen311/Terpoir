@@ -691,6 +691,9 @@ logged decision.
       The Privacy Center's "Voice" card holds the default.)
 - [ ] P3. Strains: a new parent by name, the offline strain catalog's
       suggestions, and "Look up on the web" with its toggle.
+      (2026-11-30, in progress: the catalog bundled from the core's data and
+      its suggestions under the name, "Use" filling only what's empty, and
+      new parents by name created at Save. Left: "Look up on the web".)
 - [ ] P4. Insights and shop insights, with Android's thresholds and the
       healthcare reminder.
 - [ ] P5. Spots without location: named spots, purpose types, Re-up Spots
