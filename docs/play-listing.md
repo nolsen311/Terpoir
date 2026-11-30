@@ -575,6 +575,14 @@ them; the other activities belong to Google's libraries.
   - **Google Maps** first appears in 0.2.1: 0.2.0 was built before the
     release Maps key existed (Terpoir-infra applied it on 2026-10-14), and
     a Play build without the key doesn't offer Google Maps.
+  - **0.11.1** (145 characters):
+    Headline: A maintenance release
+    Summary: no changes to the Android app ; the iPhone beta reports its version correctly
+    ```
+    <en-US>
+    Maintenance release: no changes to the Android app. It fixes how the iPhone beta reports its version, so this release reaches TestFlight testers.
+    </en-US>
+    ```
   - **0.11.0** (485 characters):
     Headline: One + to add, and say what you had
     Summary: one + button to add ; say what you had and get product and effect suggestions ; label or receipt scanning in a new product ; tours of the home screen and shelf ; folder sync uploads only when something changed ; a security update for an encryption library
