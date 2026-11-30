@@ -101,7 +101,7 @@ private sealed interface Screen {
     data object Home : Screen
 
     /** [spot]: a new session at that spot ("Log a session here"). */
-    data class Session(val id: String?, val spot: String? = null) : Screen
+    data class Session(val id: String?, val spot: String? = null, val attach: String? = null) : Screen
 
     data class Product(val id: String?) : Screen
 
@@ -250,7 +250,7 @@ fun JournalHome(
 
     CompositionLocalProvider(LocalTracking provides tracking) {
         when (val screen = stack.last()) {
-            is Screen.Session -> SessionEditor(repo, vocab, settings, checkIns, screen.id, pop, spotForNew = screen.spot)
+            is Screen.Session -> SessionEditor(repo, vocab, settings, checkIns, screen.id, pop, spotForNew = screen.spot, attachNote = screen.attach)
             is Screen.CheckIn -> CheckInScreen(repo, vocab, screen.session, pop)
             is Screen.Spot -> SpotEditor(repo, screen.id, mapToggle, searchToggle, settings, settings.purchasePrompts, pop)
             is Screen.Product -> ProductEditor(
@@ -361,6 +361,7 @@ fun JournalHome(
                         revision,
                         padding,
                         onOpenNote = { stack.add(Screen.Note(it)) },
+                        onAttachNote = { stack.add(Screen.Session(null, attach = it)) },
                         onSessionAt = { stack.add(Screen.Session(null, spot = it)) },
                         onInsights = { stack.add(Screen.Insights) },
                         onPurchase = { stack.add(Screen.Receipt) },
@@ -413,6 +414,7 @@ private fun JournalList(
     revision: Int,
     padding: PaddingValues,
     onOpenNote: (String) -> Unit,
+    onAttachNote: (String) -> Unit,
     onSessionAt: (String) -> Unit,
     onInsights: () -> Unit,
     onPurchase: () -> Unit,
@@ -509,6 +511,7 @@ private fun JournalList(
                         }
                     },
                     onDiscard = { discarding = entry.id },
+                    onAttach = { onAttachNote(entry.id) },
                 ) { onOpenNote(entry.id) }
             }
         }
@@ -581,6 +584,7 @@ private fun NoteCard(
     customNames: Map<String, String>,
     onKeep: () -> Unit,
     onDiscard: () -> Unit,
+    onAttach: () -> Unit,
     onClick: () -> Unit,
 ) {
     Card(
@@ -608,6 +612,8 @@ private fun NoteCard(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onKeep) { Text(stringResource(R.string.capture_keep)) }
+                    // Into a new entry, with suggestions from its words.
+                    TextButton(onClick = onAttach) { Text(stringResource(R.string.capture_attach)) }
                     TextButton(onClick = onDiscard) { Text(stringResource(R.string.capture_discard)) }
                 }
             }

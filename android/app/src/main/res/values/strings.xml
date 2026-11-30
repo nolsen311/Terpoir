@@ -778,6 +778,10 @@
     <string name="receipt_new_product">New product</string>
     <string name="terpene_custom">Custom terpene</string>
     <string name="note_new">New note</string>
+    <string name="voice_note_new">Add a voice note</string>
+    <string name="heard_title">From what you said</string>
+    <string name="heard_product">%1$s as the product · “%2$s”</string>
+    <string name="heard_effect">%1$s · “%2$s”</string>
     <string name="note_edit">Edit note</string>
     <string name="note_text">Note</string>
     <string name="note_delete">Delete note</string>
@@ -1039,6 +1043,7 @@
     </plurals>
     <string name="capture_added_while_locked">Added while locked</string>
     <string name="capture_keep">Keep</string>
+    <string name="capture_attach">Attach to an entry</string>
     <string name="capture_discard">Discard</string>
     <string name="capture_discard_title">Discard this note?</string>
     <string name="map_provider_title">Map provider</string>
