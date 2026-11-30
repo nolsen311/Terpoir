@@ -108,6 +108,17 @@ final class JournalRepository: ObservableObject {
         (try? journal.suggestTags(text: text)) ?? []
     }
     func product(_ id: String) -> ProductData? { try? journal.getProduct(id: id) }
+
+    /// Products that look like this one: by scanned code first, then by
+    /// name and brand (`Journal::find_products`).
+    func findProducts(name: String?, brand: String?, codes: [String]) -> [ProductMatch] {
+        (try? journal.findProducts(name: name, brand: brand, codes: codes)) ?? []
+    }
+
+    /// The journal's brands and strains a label names in full.
+    func namesOnLabel(_ text: String) -> [LabelName] {
+        (try? journal.namesOnLabel(text: text)) ?? []
+    }
     func strain(_ id: String) -> StrainData? { try? journal.getStrain(id: id) }
     func brand(_ id: String) -> BrandData? { try? journal.getBrand(id: id) }
 
