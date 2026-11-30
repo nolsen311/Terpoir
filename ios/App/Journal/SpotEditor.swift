@@ -44,6 +44,8 @@ struct SpotEditor: View {
     @State private var location: CurrentLocation?
     @State private var searchingPlace = false
     @State private var askSearch = false
+    @State private var pickingOnMap = false
+    @State private var askMap = false
     @State private var promptsHere = false
     @AppStorage(SpotWatch.promptsKey) private var promptsOn = false
 
@@ -91,6 +93,11 @@ struct SpotEditor: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(locating)
+                Button {
+                    if OnlineMap.isOn { pickingOnMap = true } else { askMap = true }
+                } label: { Label("Pick on a map", systemImage: "map") }
+                    .buttonStyle(.borderless)
+                    .disabled(locating)
                 Button {
                     if AddressSearch.isOn { searchingPlace = true } else { askSearch = true }
                 } label: { Label("Search for an address or a business", systemImage: "magnifyingglass") }
@@ -143,6 +150,23 @@ struct SpotEditor: View {
                     if isDefaultSpotName(name) { name = place.name }
                 }
             }
+        }
+        .sheet(isPresented: $pickingOnMap) {
+            NavigationStack {
+                MapPickerView(repo: repo, start: fix) { picked in
+                    fix = picked
+                    locationProblem = nil
+                }
+            }
+        }
+        .alert(OnlineMap.toggle.title, isPresented: $askMap) {
+            Button("Turn on the map") {
+                PrivacySettings().set(OnlineMap.toggle, on: true)
+                pickingOnMap = true
+            }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text([OnlineMap.toggle.does, OnlineMap.toggle.leaves, OnlineMap.toggle.who].joined(separator: "\n\n"))
         }
         .alert(AddressSearch.toggle.title, isPresented: $askSearch) {
             Button("Turn on and search") {

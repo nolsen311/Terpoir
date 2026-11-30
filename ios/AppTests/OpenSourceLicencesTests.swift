@@ -14,6 +14,8 @@ final class OpenSourceLicencesTests: XCTestCase {
         XCTAssertTrue(notices.allSatisfy { !$0.texts.isEmpty && $0.texts.allSatisfy { !$0.isEmpty } })
         XCTAssertTrue(notices.contains { $0.section == "Rust core" && $0.name == "rusqlite" })
         XCTAssertTrue(notices.contains { $0.name == "sqlcipher-src" && $0.texts.contains { $0.contains("ZETETIC LLC") } })
+        let mapLibre = notices.first { $0.name == "MapLibre Native" }
+        XCTAssertTrue(mapLibre?.texts.first?.contains("Copyright (c) 2021 MapLibre contributors") ?? false)
         let kushy = notices.first { $0.name.hasPrefix("Kushy") }
         XCTAssertTrue(kushy?.texts.first?.contains("Copyright (c) 2016-present, Kushy.") ?? false)
     }

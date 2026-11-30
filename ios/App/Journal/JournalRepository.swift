@@ -154,6 +154,16 @@ final class JournalRepository: ObservableObject {
         try journal.deleteLookupSite(id: id, nowMs: now)
     }
 
+    /// The user's MapTiler key, kept in this device's encrypted metadata only.
+    func mapTilerKey() -> String? {
+        (try? journal.maptilerKey()) ?? nil
+    }
+
+    /// Saves (or, with nil, deletes) the MapTiler key; never synced or exported.
+    func setMapTilerKey(_ key: String?) throws {
+        try journal.setMaptilerKey(key: key)
+    }
+
     /// "Look up on the web"'s off-action: every saved site, on every device.
     func forgetLookupSites() throws {
         defer { revision += 1 }

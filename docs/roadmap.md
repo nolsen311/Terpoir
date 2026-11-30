@@ -720,10 +720,11 @@ logged decision.
       accuracy this once; "Show nearby saved spots" in the Privacy Center,
       off by default, with Android's banner, swipe to dismiss in memory,
       and "Session" pre-attaching the spot.)
-- [ ] P7. The map picker and address search, each opt-in with its card.
-      (2026-11-30, in progress: address search, with Photon and Apple's
-      geocoder behind "Address search". Left: the map picker, OpenFreeMap
-      through MapLibre by default and Apple Maps as an active choice.)
+- [x] P7. The map picker and address search, each opt-in with its card.
+      (2026-11-30: address search, with Photon and Apple's geocoder behind
+      "Address search"; the map picker behind "Online map", OpenFreeMap
+      through MapLibre by default, MapTiler with the user's key, and Apple
+      Maps as an active choice in the Privacy Center.)
 - [x] P8. Follow-up check-ins (local notifications, discreet text).
       (2026-11-30: "Follow-up check-ins" in the Privacy Center, off by
       default, cancelling the waiting reminder when turned off; "Check in
