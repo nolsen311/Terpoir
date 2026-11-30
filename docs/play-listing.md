@@ -575,12 +575,12 @@ them; the other activities belong to Google's libraries.
   - **Google Maps** first appears in 0.2.1: 0.2.0 was built before the
     release Maps key existed (Terpoir-infra applied it on 2026-10-14), and
     a Play build without the key doesn't offer Google Maps.
-  - **0.11.0** (400 characters):
-    Headline: A quick tour to get started
-    Summary: a short tour of the home screen after setup, with a pretend session ; folder sync uploads only when something changed ; a security update for an encryption library
+  - **0.11.0** (438 characters):
+    Headline: One + to add, and a quick tour
+    Summary: one + button to add, on the journal and every shelf list ; label or receipt scanning in a new product ; a short tour after setup, with a pretend session ; folder sync uploads only when something changed ; a security update for an encryption library
     ```
     <en-US>
-    A short tour after setup shows you around the home screen, and you can log a pretend session to see how it works. Nothing in it is saved; skip it at any step, or replay it from Settings. Syncing through a folder now uploads only when something changed, so a cloud drive's app no longer notifies you every time you open Terpoir. Also a security update for one of the encryption libraries Terpoir uses.
+    One + button now adds a new entry, and each list on your shelf has its own. In a new product, the camera reads a label or a whole receipt. A short tour after setup shows you around, and you can log a pretend session to see how it works; nothing in it is saved. Folder sync now uploads only when something changed, so a cloud drive's app no longer notifies you every time you open Terpoir. Also a security update for an encryption library.
     </en-US>
     ```
   - **0.10.2** (86 characters):
