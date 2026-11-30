@@ -678,12 +678,17 @@ home tours. Each brings an Android feature over as its decision records
 it, through the core, with its Privacy Center pair where it has one, and
 ticks the matching I3 item where it finishes one. Exceptions need a
 logged decision.
-- [ ] P1. Notes on a session and the one add button: a single + opening
+- [x] P1. Notes on a session and the one add button: a single + opening
       the session editor, its Notes icon, and "From what you said"
-      suggestions (`products_in_text`, tags) for typed notes.
-- [ ] P2. On-device voice notes (Speech, on-device recognition only): the
+      suggestions (`products_in_text`, tags) for typed notes. (2026-11-30:
+      the + opens a new entry; its Notes section lists the entry's notes and
+      adds one, saving a new entry first; "From what you said" offers the
+      product and the core effects its notes name, with Add and No.)
+- [x] P2. On-device voice notes (Speech, on-device recognition only): the
       editor's mic button, the first-use card, "New notes start with
-      voice".
+      voice". (2026-11-30: `requiresOnDeviceRecognition`, and no voice
+      where the phone has no on-device recognizer; audio stays in memory.
+      The Privacy Center's "Voice" card holds the default.)
 - [ ] P3. Strains: a new parent by name, the offline strain catalog's
       suggestions, and "Look up on the web" with its toggle.
 - [ ] P4. Insights and shop insights, with Android's thresholds and the

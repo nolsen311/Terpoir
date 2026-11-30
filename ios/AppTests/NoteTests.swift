@@ -58,4 +58,50 @@ final class NoteTests: XCTestCase {
             XCTAssertTrue(phrase(of: relaxed, in: text).lowercased().contains("relax"), phrase(of: relaxed, in: text))
         }
     }
+
+    func testSessionNotesAreTheirOwnAndSuggestWhatTheyName() throws {
+        let product = try repo.saveProduct(id: nil, ProductData(
+            name: "Doozies", form: "edible", brand: nil, strains: [], thcMilli: nil, thcUnit: nil, cbdMilli: nil,
+            cbdUnit: nil, terpenes: [], batch: nil, packageDateDay: nil, identifiers: [], shops: []
+        ))
+        let sessionId = try repo.saveSession(id: nil, SessionData(
+            when: LocalTimeData(unixMs: 500, utcOffsetMin: 0), lines: [], activity: nil, intention: nil,
+            moodBefore: nil, social: nil, effects: [], onsetMin: nil, peakMin: nil, durationMin: nil,
+            moodAfter: nil, rating: nil, wouldRepeat: nil, spot: nil, symptoms: [], attachments: []
+        ))
+        let first = try repo.saveNote(id: nil, note("Half a Doozie before bed.", at: 1_000, session: sessionId))
+        let second = try repo.saveNote(id: nil, note("Felt really sleepy.", at: 2_000, session: sessionId))
+        try repo.saveNote(id: nil, note("elsewhere", at: 3_000))
+        XCTAssertEqual(repo.sessionNotes(sessionId).map(\.id), [first, second])
+
+        let text = repo.sessionNotes(sessionId).map(\.data.text).joined(separator: "\n")
+        let heard = heardSuggestions(
+            text: text, products: repo.productsInText(text), tags: repo.suggestTags(text), coreEffects: vocabulary().coreEffects
+        )
+        XCTAssertEqual(heard.first, HeardSuggestion(kind: .product, value: product, words: "Doozie"))
+        XCTAssertTrue(heard.contains(HeardSuggestion(kind: .effect, value: "sleepy", words: "sleepy")), "\(heard)")
+    }
+
+    func testQuotesClampTheCoresSpans() {
+        let text = "Half a Doozie 🌿 then bed"
+        XCTAssertEqual(quoteSpan(text, 7, 13), "Doozie")
+        XCTAssertEqual(quoteSpan(text, 999, 5), "")
+    }
+
+    func testSpokenWordsJoinTheNote() {
+        XCTAssertEqual(appendSpoken("", "Half a Doozie"), "Half a Doozie")
+        XCTAssertEqual(appendSpoken("Before bed. ", "Felt sleepy"), "Before bed. Felt sleepy")
+        XCTAssertEqual(appendSpoken("Kept", ""), "Kept")
+    }
+
+    func testOnlyANewNoteListensAndOnlyAfterTheCard() {
+        // Before the first-use card, nothing listens, even from the mic.
+        XCTAssertFalse(VoiceSettings.startsListening(isNew: true, startVoice: true, voiceFirst: true, introSeen: false))
+        // The mic always listens; otherwise the default decides.
+        XCTAssertTrue(VoiceSettings.startsListening(isNew: true, startVoice: true, voiceFirst: false, introSeen: true))
+        XCTAssertTrue(VoiceSettings.startsListening(isNew: true, startVoice: nil, voiceFirst: true, introSeen: true))
+        XCTAssertFalse(VoiceSettings.startsListening(isNew: true, startVoice: nil, voiceFirst: false, introSeen: true))
+        // Opening a saved note never listens.
+        XCTAssertFalse(VoiceSettings.startsListening(isNew: false, startVoice: true, voiceFirst: true, introSeen: true))
+    }
 }
