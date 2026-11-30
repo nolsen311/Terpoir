@@ -44,6 +44,10 @@ struct SessionEditor: View {
     @AppStorage(JournalToggles.symptomsKey) private var showSymptoms = false
     @State private var error: String?
     @State private var confirmDelete = false
+    @AppStorage(CheckIns.key) private var checkInsOn = false
+    /// "Check in later": nil follows the default for the method.
+    @State private var checkInChoice: Bool?
+    @State private var checkInMinutes = ""
     /// The saved session: `id`, or a new one once saved to hold a note.
     @State private var savedId: String?
     @State private var notes: [Entry<SnippetData>] = []
@@ -164,6 +168,25 @@ struct SessionEditor: View {
             }
             if tracking.shows(.timeline) {
                 TimelineSection(method: method, levels: $timeline, updatedMs: $timelineUpdatedMs)
+            }
+            if checkInsOn, id == nil {
+                let suggested = CheckIns.defaultMinutes([method])
+                Section {
+                    Toggle("Check in later", isOn: Binding(
+                        get: { checkInChoice ?? (suggested != nil) },
+                        set: { checkInChoice = $0 }
+                    ))
+                    if checkInChoice ?? (suggested != nil) {
+                        HStack {
+                            Text("Minutes after")
+                            TextField("\(suggested ?? 60)", text: $checkInMinutes)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
+                } footer: {
+                    Text("A reminder that says only \"Quick check-in?\".")
+                }
             }
             Section("How was it?") {
                 if tracking.shows(.mood) {
@@ -297,7 +320,14 @@ struct SessionEditor: View {
     private func save() {
         guard let session = build() else { return }
         do {
-            try repo.saveSession(id: savedId, session)
+            let saved = try repo.saveSession(id: savedId, session)
+            // The check-in, when chosen, from the session's time.
+            let suggested = CheckIns.defaultMinutes([method])
+            let minutes = Int(checkInMinutes) ?? suggested ?? 60
+            if checkInsOn, id == nil, checkInChoice ?? (suggested != nil), minutes > 0,
+               let at = CheckIns.fireDate(sessionMs: session.when.unixMs, minutes: minutes) {
+                Task { await CheckIns.shared.schedule(session: saved, at: at) }
+            }
             dismiss()
         } catch {
             self.error = "The session couldn't be saved. Try again."

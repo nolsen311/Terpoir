@@ -23,6 +23,7 @@ struct JournalHome: View {
     /// The home tour (HomeTour.swift): once, then from "Show me around".
     @State private var touring = !OnboardingFlags().homeTourSeen
     @State private var sample = false
+    @ObservedObject private var checkIns = CheckIns.shared
     @AppStorage(FolderSync.key) private var folderSyncOn = false
 
     var body: some View {
@@ -52,6 +53,12 @@ struct JournalHome: View {
         }
         .sheet(isPresented: $sample) {
             NavigationStack { SampleSessionView() }
+        }
+        // A tapped check-in reminder, after unlock.
+        .sheet(isPresented: Binding(get: { checkIns.opened != nil }, set: { if !$0 { checkIns.opened = nil } })) {
+            if let session = checkIns.opened {
+                NavigationStack { CheckInView(repo: repo, session: session) }
+            }
         }
         // Folder sync: on unlock (this view appearing) and a few seconds after
         // edits, while the app is open; never in the background.

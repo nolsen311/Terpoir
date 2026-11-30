@@ -715,7 +715,13 @@ logged decision.
       off by default, with Android's banner, swipe to dismiss in memory,
       and "Session" pre-attaching the spot.)
 - [ ] P7. The map picker and address search, each opt-in with its card.
-- [ ] P8. Follow-up check-ins (local notifications, discreet text).
+- [x] P8. Follow-up check-ins (local notifications, discreet text).
+      (2026-11-30: "Follow-up check-ins" in the Privacy Center, off by
+      default, cancelling the waiting reminder when turned off; "Check in
+      later" on a new entry with the core's delay for its method; one
+      pending reminder saying only "Quick check-in?", its session an
+      opaque ID in the app's defaults; tapping opens the one-screen
+      check-in after unlock.)
 - [ ] P9. Region alerts and purchase prompts (region monitoring rotating
       the nearest ~20 spots).
 - [ ] P10. Scanning labels and codes (Vision and VisionKit, on the phone).
