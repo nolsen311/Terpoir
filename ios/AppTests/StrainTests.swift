@@ -120,4 +120,20 @@ final class StrainTests: XCTestCase {
         let ids = try repo.strainIds(named: ["Haze"])
         XCTAssertEqual(repo.existingStrainIds(named: ["haze"]), ids)
     }
+
+    func testLookupSitesComeFromASearchAndGoWithTheToggle() throws {
+        // A search done for "Blue Dream" becomes a template.
+        let template = WebLookup.template(address: "https://example.org/search?q=Blue+Dream", searched: "Blue Dream")
+        XCTAssertNotNil(template)
+        XCTAssertNil(WebLookup.template(address: "https://example.org/search?q=Haze", searched: "Blue Dream"))
+        XCTAssertNil(WebLookup.template(address: "http://example.org/{strain}", searched: ""))
+        XCTAssertEqual(WebLookup.template(address: "https://example.org/{strain}", searched: ""), "https://example.org/{strain}")
+
+        try repo.saveLookupSite(name: "Example", template: try XCTUnwrap(template))
+        let site = try XCTUnwrap(repo.lookupSites().first)
+        XCTAssertEqual(lookupAddress(template: site.template, strain: "OG Kush"), "https://example.org/search?q=OG+Kush")
+        // The toggle's off-action deletes them.
+        try repo.forgetLookupSites()
+        XCTAssertTrue(repo.lookupSites().isEmpty)
+    }
 }
