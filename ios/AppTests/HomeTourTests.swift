@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Terpoir Authors
 // See LICENSING.md for the additional permission under GPLv3 section 7.
 
+import UIKit
 import XCTest
 @testable import Terpoir
 
@@ -11,15 +12,28 @@ final class HomeTourTests: XCTestCase {
         XCTAssertNil(tourSteps.last?.target)
     }
 
-    func testRingsSitOverTheirControls() {
-        let size = CGSize(width: 390, height: 844)
-        let products = tourRect(.tab(1), size: size, top: 47, bottom: 34)
-        XCTAssertEqual(products.minX, 130, accuracy: 0.5)
-        XCTAssertEqual(products.width, 130, accuracy: 0.5)
-        XCTAssertEqual(products.maxY, 844 - 34, accuracy: 0.5)
-        let plus = tourRect(.newEntry, size: size, top: 47, bottom: 34)
-        XCTAssertEqual(plus.maxX, 390 - 16, accuracy: 0.5)
-        XCTAssertEqual(plus.minY, 47, accuracy: 0.5)
+    @MainActor
+    func testRingsFindTheirControlsWhereverTheyAre() {
+        // A tab bar narrower than the screen and off to one side, as on iPad.
+        let window = UIView(frame: CGRect(x: 0, y: 0, width: 744, height: 1133))
+        let bar = UIView(frame: CGRect(x: 200, y: 1050, width: 344, height: 60))
+        window.addSubview(bar)
+        for (i, title) in homeTabTitles.enumerated() {
+            let button = UIView(frame: CGRect(x: CGFloat(i) * 114, y: 4, width: 114, height: 52))
+            button.accessibilityLabel = title
+            bar.addSubview(button)
+        }
+        let products = tourFrame(.tab(1), in: window)
+        XCTAssertEqual(products, CGRect(x: 314, y: 1054, width: 114, height: 52))
+        // Nothing found: no ring rather than a wrong one.
+        XCTAssertNil(tourFrame(.newEntry, in: window))
+        // A hidden copy (another tab's) doesn't count.
+        let hidden = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
+        hidden.accessibilityLabel = "New entry"
+        hidden.isHidden = true
+        window.addSubview(hidden)
+        XCTAssertNil(tourFrame(.newEntry, in: window))
+        XCTAssertEqual(tourLabel(.tab(2)), "Your data")
     }
 
     func testTheSampleAsksForAProductAndARatingOnly() {

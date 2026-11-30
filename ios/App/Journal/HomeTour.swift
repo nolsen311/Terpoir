@@ -4,6 +4,7 @@
 
 import SwiftUI
 import TerpoirCore
+import UIKit
 
 /// The first-run tour of the home screen, as Android's (maintainer,
 /// 2026-11-30): the real screen, dimmed, with a ring over one control at a
@@ -25,6 +26,9 @@ struct TourStep {
 
 /// The home screen's tabs, in order, for the tour's rings.
 let homeTabCount = 3
+
+/// The home tabs' titles, as JournalHome labels them.
+let homeTabTitles = ["Sessions", "Products", "Your data"]
 
 let tourSteps = [
     TourStep(
@@ -49,16 +53,43 @@ let tourSteps = [
     ),
 ]
 
-/// Where a target sits on screen, in a full-screen space of `size` with
-/// the given safe-area insets (the standard iPhone navigation and tab bars).
-func tourRect(_ target: TourTarget, size: CGSize, top: CGFloat, bottom: CGFloat) -> CGRect {
+/// The accessibility label a target's control carries.
+func tourLabel(_ target: TourTarget) -> String {
     switch target {
-    case .newEntry:
-        return CGRect(x: size.width - 16 - 44, y: top, width: 44, height: 44)
-    case let .tab(index):
-        let width = size.width / CGFloat(homeTabCount)
-        return CGRect(x: width * CGFloat(index), y: size.height - bottom - 49, width: width, height: 49)
+    case .newEntry: return "New entry"
+    case let .tab(index): return homeTabTitles[index]
     }
+}
+
+/// Where a target's control really is, in `window`'s coordinates: the
+/// smallest visible view carrying its label. Tab bars and toolbars differ
+/// between iPhone and iPad and between iOS versions, so nothing is assumed
+/// about where they are; nil when it isn't found, and the tour then shows
+/// its bubble without a ring rather than a ring in the wrong place.
+@MainActor
+func tourFrame(_ target: TourTarget, in window: UIView) -> CGRect? {
+    let label = tourLabel(target)
+    var best: CGRect?
+    func visit(_ view: UIView) {
+        guard !view.isHidden, view.alpha > 0.01 else { return }
+        if view.accessibilityLabel == label, view.bounds.width > 1, view.bounds.height > 1 {
+            let frame = view.convert(view.bounds, to: window)
+            if frame.intersects(window.bounds), best.map({ frame.width * frame.height < $0.width * $0.height }) ?? true {
+                best = frame
+            }
+        }
+        view.subviews.forEach(visit)
+    }
+    visit(window)
+    return best
+}
+
+@MainActor
+private func keyWindow() -> UIWindow? {
+    UIApplication.shared.connectedScenes
+        .compactMap { $0 as? UIWindowScene }
+        .flatMap(\.windows)
+        .first(where: \.isKeyWindow)
 }
 
 /// The tour over the home screen. Taps outside the bubble do nothing.
@@ -66,18 +97,18 @@ struct HomeTourView: View {
     let onDone: () -> Void
     let onSample: () -> Void
     @State private var index = 0
+    /// The current step's control, found on screen.
+    @State private var target: CGRect?
 
     var body: some View {
         GeometryReader { geo in
             let step = tourSteps[index]
             let size = CGSize(
-                width: geo.size.width,
+                width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
                 height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
             )
-            let hole = step.target.map {
-                tourRect($0, size: size, top: geo.safeAreaInsets.top, bottom: geo.safeAreaInsets.bottom)
-                    .insetBy(dx: -6, dy: -6)
-            }
+            let hole = target?.insetBy(dx: -6, dy: -6)
+            let width = min(size.width - 32, 440)
             ZStack(alignment: .topLeading) {
                 DimWithHole(hole: hole)
                     .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
@@ -92,13 +123,21 @@ struct HomeTourView: View {
                         .accessibilityHidden(true)
                 }
                 bubble(step: step)
-                    .frame(width: size.width - 32)
-                    .offset(x: 16, y: bubbleY(hole: hole, size: size))
+                    .frame(width: width)
+                    .offset(x: (size.width - width) / 2, y: bubbleY(hole: hole, size: size))
             }
             // Drawn over the whole screen, so the coordinates above are the
             // screen's; the reader itself keeps the safe area to learn the insets.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()
+            // Looked up for each step, and again when the screen turns.
+            .task(id: "\(index) \(size.width) \(size.height)") {
+                target = nil
+                try? await Task.sleep(for: .milliseconds(150))
+                if let target = step.target, let window = keyWindow() {
+                    self.target = tourFrame(target, in: window)
+                }
+            }
         }
     }
 
