@@ -10,10 +10,12 @@ import TerpoirCore
 /// device by the core, appear as the text changes, each quoting the words
 /// it came from; only the tags the user accepts or adds are saved, with
 /// where they came from (docs/design-decisions.md, "Tag extraction").
-/// Voice notes come later.
+/// Voice notes come later. A new note opened from an entry belongs to it
+/// (`session`).
 struct NoteEditor: View {
     @ObservedObject var repo: JournalRepository
     let id: String?
+    var session: String?
     @Environment(\.dismiss) private var dismiss
 
     @State private var loaded: SnippetData?
@@ -119,7 +121,7 @@ struct NoteEditor: View {
     private func save() {
         let now = Date()
         var note = loaded ?? SnippetData(
-            session: nil,
+            session: session,
             at: LocalTimeData(
                 unixMs: Int64(now.timeIntervalSince1970 * 1000),
                 utcOffsetMin: Int16(TimeZone.current.secondsFromGMT(for: now) / 60)
