@@ -125,10 +125,10 @@ without it.
       on-action and off-action for every entry.
 - [x] Onboarding: age signals + self-attestation, recovery key creation and
       backup confirmation, Privacy Center tour with everything off.
-- [ ] Home tour after setup: a spotlight on the home screen's controls,
+- [x] Home tour after setup: a spotlight on the home screen's controls,
       skippable at every step, ending with an optional sample session that
       is never saved; "Show me around" in Settings replays it
-      (maintainer, 2026-11-30). Android first, then iOS.
+      (maintainer, 2026-11-30). Android (#287) and iOS (#288).
 - [ ] One add button (maintainer, 2026-11-30): a single round + on the
       Journal tab; a mic button in the entry editor whose words become the
       entry's note, with product and effect suggestions from the core;
