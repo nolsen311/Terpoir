@@ -74,6 +74,22 @@ final class JournalRepository: ObservableObject {
         return try journal.saveSnippet(id: id, snippet: data, nowMs: now)
     }
 
+    /// Insights, worked out by the core from the journal each time.
+    func insights() -> [InsightData] { (try? journal.insights()) ?? [] }
+    func shopInsights() -> [ShopInsightData] { (try? journal.shopInsights()) ?? [] }
+    func timelineInsights() -> [TimelineInsightData] { (try? journal.timelineInsights()) ?? [] }
+
+    func setInsightFeedback(key: String, _ feedback: InsightFeedback) throws {
+        defer { revision += 1 }
+        try journal.setInsightFeedback(key: key, feedback: feedback, nowMs: now)
+    }
+
+    /// Insights' off-action: what was dismissed or hidden, on every device.
+    func forgetInsightFeedback() throws {
+        defer { revision += 1 }
+        try journal.forgetInsightFeedback(nowMs: now)
+    }
+
     /// A session's notes, oldest first (as Android's `sessionSnippets`).
     func sessionNotes(_ session: String) -> [Entry<SnippetData>] {
         all(.snippet) { try self.journal.getSnippet(id: $0) }

@@ -97,6 +97,7 @@ struct SessionsList: View {
     @ObservedObject var repo: JournalRepository
     let onLock: () -> Void
     @State private var editing: EditTarget?
+    @AppStorage(InsightsToggle.key) private var insightsOn = false
 
     var body: some View {
         let _ = repo.revision
@@ -128,6 +129,12 @@ struct SessionsList: View {
         .navigationTitle("Sessions")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { LockButton(onLock: onLock) }
+            if insightsOn {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { InsightsView(repo: repo) } label: { Image(systemName: "lightbulb") }
+                        .accessibilityLabel("Insights")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 // One add button (docs/design-decisions.md): a new entry,
                 // which holds its notes.

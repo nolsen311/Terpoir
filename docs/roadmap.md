@@ -696,8 +696,12 @@ logged decision.
       parents by name created at Save; "Look up on the web" with its toggle
       in Catalogs and the saved sites. Sharing a page back to fill a strain
       comes with P13, when iOS gets a share extension.)
-- [ ] P4. Insights and shop insights, with Android's thresholds and the
-      healthcare reminder.
+- [x] P4. Insights and shop insights, with Android's thresholds and the
+      healthcare reminder. (2026-11-30: the Privacy Center's "Insights"
+      toggle, off by default, whose off-action forgets feedback on every
+      device; a lightbulb on Sessions while it's on; the core's insights,
+      shops and "How it usually goes" with their sessions; Dismiss, Seems
+      wrong and Hide per category.)
 - [x] P5. Spots without location: named spots, purpose types, Re-up Spots
       from purchases, the Spots list on the Products tab. (2026-11-30: the
       Spots list and editor (a "Spot N" name, the four purposes and custom
