@@ -121,6 +121,9 @@ private sealed interface Screen {
 
     data object Insights : Screen
 
+    /** A pretend session from the end of the home tour; nothing is saved. */
+    data object SampleSession : Screen
+
     data object WhatITrack : Screen
     data object Theme : Screen
 
@@ -159,10 +162,21 @@ fun JournalHome(
     shared: SharedPage?,
     onSharedOpened: () -> Unit,
     onEdited: () -> Unit,
+    // The home tour, once after setup (HomeTour.kt); Settings replays it.
+    showTour: Boolean = false,
+    onTourDone: () -> Unit = {},
     privacyCenter: @Composable (onClose: () -> Unit, settings: @Composable () -> Unit) -> Unit,
 ) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     var tab by remember { mutableStateOf(Tab.JOURNAL) }
+    var touring by remember { mutableStateOf(showTour) }
+    val tourSpots = remember { TourSpots() }
+    // The tour rings the journal page's buttons.
+    LaunchedEffect(touring) { if (touring) tab = Tab.JOURNAL }
+    val endTour: () -> Unit = {
+        touring = false
+        onTourDone()
+    }
     // The Products tab's list, here so its "New" button can be the FAB.
     var catalog by remember { mutableStateOf(Catalog.PRODUCTS) }
     // Location cards swiped away on the journal page. Kept in memory only,
@@ -249,6 +263,7 @@ fun JournalHome(
                 onDone = pop,
             )
             Screen.Receipt -> ReceiptScreen(repo, scan, pop)
+            Screen.SampleSession -> SampleSession(vocab, onDone = pop)
             Screen.Insights -> InsightsScreen(repo, onOpenSession = { stack.add(Screen.Session(it)) }, onClose = pop)
             Screen.WhatITrack -> WhatITrackScreen(repo, onChanged = { revision++ }, onClose = pop)
             Screen.Theme -> ThemeScreen(appearance, onClose = pop)
@@ -262,12 +277,30 @@ fun JournalHome(
                 onOpenStrain = { id -> stack[stack.lastIndex] = Screen.Strain(id) },
                 onDone = pop,
             )
-            Screen.Home -> Scaffold(
+            Screen.Home -> TourHost(
+                tourSpots,
+                showing = touring,
+                onDone = endTour,
+                onSample = {
+                    endTour()
+                    stack.add(Screen.SampleSession)
+                },
+            ) { Scaffold(
                 bottomBar = {
                     NavigationBar {
                         NavItem(tab == Tab.JOURNAL, R.drawable.ic_journal, R.string.tab_journal) { tab = Tab.JOURNAL }
-                        NavItem(tab == Tab.PRODUCTS, R.drawable.ic_products, R.string.tab_products) { tab = Tab.PRODUCTS }
-                        NavItem(tab == Tab.SETTINGS, R.drawable.ic_tune, R.string.tab_settings) { tab = Tab.SETTINGS }
+                        NavItem(
+                            tab == Tab.PRODUCTS,
+                            R.drawable.ic_products,
+                            R.string.tab_products,
+                            Modifier.tourTarget(tourSpots, TourTarget.PRODUCTS_TAB),
+                        ) { tab = Tab.PRODUCTS }
+                        NavItem(
+                            tab == Tab.SETTINGS,
+                            R.drawable.ic_tune,
+                            R.string.tab_settings,
+                            Modifier.tourTarget(tourSpots, TourTarget.SETTINGS_TAB),
+                        ) { tab = Tab.SETTINGS }
                     }
                 },
                 floatingActionButton = {
@@ -312,12 +345,16 @@ fun JournalHome(
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             // A note is the secondary action (maintainer, 2026-10-15);
                             // it still opens by voice unless the user chose typing.
-                            SmallFloatingActionButton(onClick = { stack.add(Screen.Note(null)) }) {
+                            SmallFloatingActionButton(
+                                onClick = { stack.add(Screen.Note(null)) },
+                                modifier = Modifier.tourTarget(tourSpots, TourTarget.NEW_NOTE),
+                            ) {
                                 Icon(painterResource(R.drawable.ic_note_add), contentDescription = stringResource(R.string.note_new))
                             }
                             // A new session is the main action.
                             ExtendedFloatingActionButton(
                                 onClick = { stack.add(Screen.Session(null)) },
+                                modifier = Modifier.tourTarget(tourSpots, TourTarget.NEW_SESSION),
                                 icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                                 text = { Text(stringResource(R.string.session_new)) },
                             )
@@ -350,20 +387,28 @@ fun JournalHome(
                             }
                             SettingsGroup(stringResource(R.string.settings_phone)) {
                                 SettingsRow(stringResource(R.string.theme_title), stringResource(appearance.theme.title)) { stack.add(Screen.Theme) }
+                                SettingsRow(stringResource(R.string.tour_replay), stringResource(R.string.tour_replay_hint)) { touring = true }
                             }
                         }
                     }
                 }
-            }
+            } }
         }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.NavItem(selected: Boolean, icon: Int, label: Int, onClick: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.NavItem(
+    selected: Boolean,
+    icon: Int,
+    label: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     NavigationBarItem(
         selected = selected,
         onClick = onClick,
+        modifier = modifier,
         icon = { Icon(painterResource(icon), contentDescription = null) },
         label = { Text(stringResource(label)) },
     )

@@ -282,6 +282,43 @@
     <string name="threat_suggest_yolo">YOLO Mode might suit you. Nothing changes until you review it.</string>
     <string name="privacy_tour_intro">This is your Privacy Center. Everything starts at its most private, and nothing changes unless you change it, here, whenever you like.</string>
     <string name="privacy_tour_finish">Finish setup</string>
+    <!-- The home tour after setup (HomeTour.kt) and its sample session (SampleSession.kt). -->
+    <string name="tour_pane">Tour of the journal</string>
+    <string name="tour_counter">%1$d of %2$d</string>
+    <string name="tour_skip">Skip</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_done">Done</string>
+    <string name="tour_session_title">Log a session</string>
+    <string name="tour_session_body">Tap here after you try something: what you had, how much, and how it felt. Everything else is optional.</string>
+    <string name="tour_note_title">Jot a note</string>
+    <string name="tour_note_body">Say it or type it. Speech is turned into text on your phone, and Terpoir suggests tags from your words.</string>
+    <string name="tour_products_title">Your shelf</string>
+    <string name="tour_products_body">Products, strains, brands and spots. Scan a label or a receipt and the details fill themselves in.</string>
+    <string name="tour_settings_title">You\'re in control</string>
+    <string name="tour_settings_body">The Privacy Center is here. Anything that could share something stays off until you turn it on, Insights included.</string>
+    <string name="tour_try_title">Want to try it?</string>
+    <string name="tour_try_body">Log a pretend session in four taps. Nothing is saved.</string>
+    <string name="tour_try_sample">Try a sample</string>
+    <string name="tour_replay">Show me around</string>
+    <string name="tour_replay_hint">The quick tour of the journal, again.</string>
+    <string name="sample_title">Sample session</string>
+    <string name="sample_not_saved">Sample: nothing here is saved</string>
+    <string name="sample_pick_title">What did you have?</string>
+    <string name="sample_pick_hint">Pick one. Your own products show here once you add them.</string>
+    <string name="sample_effects_title">How did it feel?</string>
+    <string name="sample_effects_hint">Tap every effect you noticed. In a real session you can say how strong each one was.</string>
+    <string name="sample_rating_title">How was it overall?</string>
+    <string name="sample_rating_hint">From meh to mind-blown.</string>
+    <string name="sample_done_title">That\'s a session</string>
+    <string name="sample_done_hint">Your journal would show it like this, encrypted on your phone. After a few rated sessions, Insights can show what tends to work for you.</string>
+    <string name="sample_step">%1$d of %2$d</string>
+    <string name="sample_start">Start my journal</string>
+    <string name="sample_product_flower">Blue Dream</string>
+    <string name="sample_product_flower_detail">Flower · Hilltop Farms (example)</string>
+    <string name="sample_product_edible">Midnight Gummies</string>
+    <string name="sample_product_edible_detail">Edible · Moonlit Co. (example)</string>
+    <string name="sample_product_cart">Lemon Haze</string>
+    <string name="sample_product_cart_detail">Vape cart · Northline (example)</string>
 
     <!-- Journal -->
     <string name="tab_journal">Journal</string>

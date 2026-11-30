@@ -125,6 +125,10 @@ without it.
       on-action and off-action for every entry.
 - [x] Onboarding: age signals + self-attestation, recovery key creation and
       backup confirmation, Privacy Center tour with everything off.
+- [ ] Home tour after setup: a spotlight on the home screen's controls,
+      skippable at every step, ending with an optional sample session that
+      is never saved; "Show me around" in Settings replays it
+      (maintainer, 2026-11-30). Android first, then iOS.
 - [x] R8 log stripping; release builds log nothing.
 
 ## Phase 3: Journaling features

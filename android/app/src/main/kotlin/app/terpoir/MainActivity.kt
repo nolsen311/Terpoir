@@ -416,6 +416,8 @@ class MainActivity : ComponentActivity() {
                             if (app.privacySettings.folderSync) runCatching { app.folderSync.sync(state.journal) }
                         }
                     },
+                    showTour = onboarding.tourPending,
+                    onTourDone = onboarding::tourShown,
                 ) { onClose, settings ->
                     PrivacyCenterScreen(
                         center = app.privacyCenter,

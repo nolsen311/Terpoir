@@ -101,6 +101,14 @@ class Onboarding(context: Context, private val offersGoogleMaps: Boolean = false
     var complete: Boolean by mutableStateOf(prefs.getBoolean(KEY_COMPLETE, false))
         private set
 
+    /**
+     * The home tour is due: set when setup finishes, so only a new journal
+     * sees it unasked; cleared when the tour is finished or skipped.
+     * Settings, "Show me around", replays it any time.
+     */
+    var tourPending: Boolean by mutableStateOf(prefs.getBoolean(KEY_TOUR, false))
+        private set
+
     /** The user answered the Google Maps question (either way). */
     var mapChoiceMade: Boolean by mutableStateOf(prefs.getBoolean(KEY_MAP_CHOICE, false))
         private set
@@ -168,8 +176,15 @@ class Onboarding(context: Context, private val offersGoogleMaps: Boolean = false
 
     /** The Privacy Center tour is done. */
     fun finish() {
-        prefs.edit().putBoolean(KEY_COMPLETE, true).apply()
+        prefs.edit().putBoolean(KEY_COMPLETE, true).putBoolean(KEY_TOUR, true).apply()
         complete = true
+        tourPending = true
+    }
+
+    /** The home tour was finished or skipped. */
+    fun tourShown() {
+        prefs.edit().putBoolean(KEY_TOUR, false).apply()
+        tourPending = false
     }
 
     private companion object {
@@ -178,5 +193,6 @@ class Onboarding(context: Context, private val offersGoogleMaps: Boolean = false
         const val KEY_BACKUP = "recovery_backup"
         const val KEY_COMPLETE = "complete"
         const val KEY_MAP_CHOICE = "map_choice_made"
+        const val KEY_TOUR = "home_tour_pending"
     }
 }
