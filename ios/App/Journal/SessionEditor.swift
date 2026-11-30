@@ -188,11 +188,11 @@ struct SessionEditor: View {
             }
             Section("Notes") {
                 ForEach(notes, id: \.id) { note in
-                    Button { noteTarget = NoteTarget(id: note.id) } label: {
+                    Button { noteTarget = NoteTarget(id: note.id, voice: nil) } label: {
                         Text(note.data.text).lineLimit(2).foregroundStyle(.primary)
                     }
                 }
-                Button("Add a note", action: addNote)
+                Button("Add a note") { addNote(voice: nil) }
             }
             if let error {
                 Text(error).foregroundStyle(.red)
@@ -214,16 +214,30 @@ struct SessionEditor: View {
             }
         }
         .onAppear(perform: load)
+        // Nothing listens until asked: the mic starts a voice note
+        // (docs/design-decisions.md, "One add button").
+        .overlay(alignment: .bottomTrailing) {
+            Button { addNote(voice: true) } label: {
+                Image(systemName: "mic.fill")
+                    .font(.title2)
+                    .frame(width: 56, height: 56)
+                    .background(Circle().fill(Color.accentColor))
+                    .foregroundStyle(.white)
+                    .shadow(radius: 3)
+            }
+            .accessibilityLabel("Add a voice note")
+            .padding(20)
+        }
         .sheet(item: $noteTarget, onDismiss: refreshNotes) { target in
             NavigationStack {
-                NoteEditor(repo: repo, id: target.id, session: savedId)
+                NoteEditor(repo: repo, id: target.id, session: savedId, startVoice: target.voice)
             }
         }
     }
 
     /// A note belongs to a saved session, so a new one is saved first; the
     /// editor stays open (as on Android).
-    private func addNote() {
+    private func addNote(voice: Bool?) {
         if savedId == nil {
             guard let session = build() else { return }
             do {
@@ -235,7 +249,7 @@ struct SessionEditor: View {
                 return
             }
         }
-        noteTarget = NoteTarget(id: nil)
+        noteTarget = NoteTarget(id: nil, voice: voice)
     }
 
     /// The session's notes, and what their words name.
@@ -370,6 +384,8 @@ struct SessionEditor: View {
 /// A note to open over the entry editor; `id` nil for a new one.
 private struct NoteTarget: Identifiable {
     let id: String?
+    /// True for the mic button: listen at once.
+    let voice: Bool?
 }
 
 /// One "From what you said" suggestion: a product (by ID) or a built-in

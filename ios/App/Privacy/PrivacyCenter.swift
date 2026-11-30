@@ -149,6 +149,9 @@ struct PrivacyCenterView: View {
             ForEach(KeyboardProtection.toggles) { toggle in
                 ToggleCard(toggle: toggle, isOn: isOn(toggle)) { on in set(toggle, on) }
             }
+            ToggleCard(toggle: VoiceSettings.toggle, isOn: isOn(VoiceSettings.toggle), header: "Voice") { on in
+                set(VoiceSettings.toggle, on)
+            }
             ToggleCard(toggle: CheckIns.toggle, isOn: isOn(CheckIns.toggle), header: "Notifications") { on in
                 set(CheckIns.toggle, on)
             }
