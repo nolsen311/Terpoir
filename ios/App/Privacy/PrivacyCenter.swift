@@ -154,6 +154,16 @@ struct PrivacyCenterView: View {
             if isOn(WebLookup.toggle) {
                 NavigationLink("Edit lookup sites…") { LookupSitesView(repo: repo) }
             }
+            ToggleCard(toggle: InsightsToggle.toggle, isOn: isOn(InsightsToggle.toggle), header: "Insights") { on in
+                set(InsightsToggle.toggle, on)
+                if !on {
+                    do {
+                        try repo.forgetInsightFeedback()
+                    } catch {
+                        self.error = "What you dismissed couldn't be forgotten. Turn it on and off again to retry."
+                    }
+                }
+            }
             ToggleCard(toggle: JournalToggles.symptoms, isOn: isOn(JournalToggles.symptoms), header: "Journal") { on in
                 if on { set(JournalToggles.symptoms, true) } else { askingSymptomsOff = true }
             }
