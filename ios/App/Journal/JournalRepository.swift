@@ -163,6 +163,15 @@ final class JournalRepository: ObservableObject {
         return try journal.savePurchase(id: id, purchase: data, nowMs: now)
     }
 
+    /// Syncs through the chosen folder (Sync/FolderSync.swift); the screens
+    /// refresh when something came in.
+    @discardableResult
+    func syncThroughFolder(_ folder: FolderSync, masterWrappedByRecovery: () throws -> Data) throws -> FolderSync.Outcome? {
+        let outcome = try folder.sync(journal: journal, masterWrappedByRecovery: masterWrappedByRecovery)
+        if let outcome, outcome.imported > 0 { revision += 1 }
+        return outcome
+    }
+
     /// By name.
     func spots() -> [Entry<SpotData>] {
         all(.spot) { try self.journal.getSpot(id: $0) }

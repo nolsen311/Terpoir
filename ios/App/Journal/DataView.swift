@@ -38,6 +38,9 @@ struct DataView: View {
     @State private var message: String?
     @State private var warnPlaintext = false
     @State private var plainExport: ExportDocument?
+    @AppStorage(FolderSync.key) private var folderSyncOn = false
+    @ObservedObject private var folderSync = FolderSync.shared
+    @State private var choosingFolder = false
 
     var body: some View {
         Form {
@@ -45,6 +48,33 @@ struct DataView: View {
                 Text("Export saves your whole journal as one encrypted file, and only your recovery key opens it, so keep the two apart. Use it to move to a new phone: choose \"I have a journal\" when setting Terpoir up there. Import merges an export of this same journal back in.")
                 Button("Export", action: export)
                 Button("Import") { importing = true }
+            }
+            if folderSyncOn {
+                Section {
+                    if let name = folderSync.folderName {
+                        Text("Folder: \(name)")
+                        switch folderSync.working {
+                        case true?: Label("Working", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        case false?: Text("The last sync didn't work. Check the folder is still there, then tap Sync.").foregroundStyle(.red)
+                        case nil: EmptyView()
+                        }
+                        Button("Sync", action: syncNow)
+                    }
+                    Button(folderSync.folderName == nil ? "Choose folder" : "Choose another folder") { choosingFolder = true }
+                } header: {
+                    Text("Sync through a folder")
+                } footer: {
+                    Text("Choose the same folder on each device. Only encrypted files go into it.")
+                }
+                .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
+                    guard case let .success(url) = result else { return }
+                    do {
+                        try folderSync.choose(url)
+                        syncNow()
+                    } catch {
+                        message = "Terpoir couldn't keep access to that folder. Try another."
+                    }
+                }
             }
             Section {
                 Button("Export as plain files (unencrypted)…") { warnPlaintext = true }
@@ -103,6 +133,15 @@ struct DataView: View {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: Date())
+    }
+
+    private func syncNow() {
+        do {
+            let outcome = try repo.syncThroughFolder(folderSync, masterWrappedByRecovery: masterWrappedByRecovery)
+            if outcome?.needsUpdate == true {
+                message = "Some of the folder's files are from a newer Terpoir. Update the app to read them."
+            }
+        } catch {}
     }
 
     private func export() {

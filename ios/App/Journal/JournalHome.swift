@@ -23,6 +23,7 @@ struct JournalHome: View {
     /// The home tour (HomeTour.swift): once, then from "Show me around".
     @State private var touring = !OnboardingFlags().homeTourSeen
     @State private var sample = false
+    @AppStorage(FolderSync.key) private var folderSyncOn = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -51,6 +52,14 @@ struct JournalHome: View {
         }
         .sheet(isPresented: $sample) {
             NavigationStack { SampleSessionView() }
+        }
+        // Folder sync: on unlock (this view appearing) and a few seconds after
+        // edits, while the app is open; never in the background.
+        .task(id: folderSyncOn ? repo.revision : -1) {
+            guard folderSyncOn else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            try? repo.syncThroughFolder(FolderSync.shared, masterWrappedByRecovery: masterWrappedByRecovery)
         }
     }
 
