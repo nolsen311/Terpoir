@@ -11,6 +11,7 @@
 
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// A Privacy Center toggle: its card, where it's kept, and the pair of
 /// actions run when it's turned on or off.
@@ -88,6 +89,16 @@ enum KeyboardProtection {
 
 /// Asks iOS not to offer third-party keyboards while the toggle is on.
 final class TerpoirAppDelegate: NSObject, UIApplicationDelegate {
+    // A tapped check-in reminder reaches CheckIns, which opens its session
+    // once the journal is open.
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = CheckIns.shared
+        return true
+    }
+
     func application(
         _ application: UIApplication,
         shouldAllowExtensionPointIdentifier extensionPointIdentifier: UIApplication.ExtensionPointIdentifier
@@ -166,6 +177,9 @@ struct PrivacyCenterView: View {
             }
             ToggleCard(toggle: ShowNearby.toggle, isOn: isOn(ShowNearby.toggle), header: "Location") { on in
                 set(ShowNearby.toggle, on)
+            }
+            ToggleCard(toggle: CheckIns.toggle, isOn: isOn(CheckIns.toggle), header: "Notifications") { on in
+                set(CheckIns.toggle, on)
             }
             ToggleCard(toggle: JournalToggles.symptoms, isOn: isOn(JournalToggles.symptoms), header: "Journal") { on in
                 if on { set(JournalToggles.symptoms, true) } else { askingSymptomsOff = true }

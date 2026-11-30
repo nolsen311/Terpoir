@@ -217,6 +217,7 @@ A mobile app for cannabis consumers to journal experiences with strains, product
   - **Scheduling:** an inexact `AlarmManager` alarm (`setAndAllowWhileIdle`), so no exact-alarm permission is needed. The alarm carries nothing. One check-in is pending at a time, and a newer one replaces it. A reboot drops a pending check-in (no boot receiver).
   - **Session ID:** waits in the app's private, no-backup preferences. It is an opaque random ID, meaningless without the journal, and is removed once the check-in is opened or cancelled.
   - **Reminder:** "Quick check-in?" at every tier, public on the lock screen because it says nothing.
+- **iOS implementation (2026-11-30, roadmap I5 P8):** the same toggle, delays and text. A `UNTimeIntervalNotificationTrigger` request with one fixed identifier, so a newer check-in replaces the pending one; it carries nothing. The session ID waits in the app's `UserDefaults` (opaque, removed when opened or cancelled; the app's data is excluded from backups). Notification permission is asked the first time a check-in is scheduled. Tapping it opens the check-in screen once the journal is unlocked. A check-in whose time has already passed (an entry logged late) isn't scheduled.
   - **Check-in screen:** tapping the reminder opens it after unlock. It updates the session's effects, mood after and rating, and can add a note to its stream.
 
 ## Keyboards and voice input (decided)
