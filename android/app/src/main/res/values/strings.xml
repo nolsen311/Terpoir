@@ -288,6 +288,13 @@
     <string name="tour_skip">Skip</string>
     <string name="tour_next">Next</string>
     <string name="tour_done">Done</string>
+    <string name="tour_got_it">Got it</string>
+    <string name="shelf_tour_lists_title">Four lists in one place</string>
+    <string name="shelf_tour_lists_body">Products, strains, brands and spots. Tap one, or swipe sideways to move between them.</string>
+    <string name="shelf_tour_add_title">One button to add</string>
+    <string name="shelf_tour_add_body">+ adds to whichever list you\'re on. In a new product, the camera reads a label, or a whole receipt at once, on your phone.</string>
+    <string name="shelf_tour_strains_title">Strains you don\'t have to type</string>
+    <string name="shelf_tour_strains_body">On Strains, the offline catalog suggests names, types and parents as you type. Nothing is looked up online.</string>
     <string name="tour_entry_title">Log an entry</string>
     <string name="tour_entry_body">Tap + after you try something: what you had, how much, and how it felt, or just a note. Everything is optional.</string>
     <string name="tour_products_title">Your shelf</string>

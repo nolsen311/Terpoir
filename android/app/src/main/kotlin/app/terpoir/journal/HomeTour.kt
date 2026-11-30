@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -58,7 +60,12 @@ import app.terpoir.R
  * saved. It shows once, after setup, and again from Settings, "Show me
  * around".
  */
-enum class TourTarget { NEW_ENTRY, PRODUCTS_TAB, SETTINGS_TAB }
+enum class TourTarget {
+    NEW_ENTRY, PRODUCTS_TAB, SETTINGS_TAB,
+
+    // The Products tour's (docs/design-decisions.md, "One add button").
+    SHELF_LISTS, SHELF_ADD, SHELF_STRAINS,
+}
 
 /** One step: what it rings (none for the closing step) and its words. */
 data class TourStep(val target: TourTarget?, @StringRes val title: Int, @StringRes val body: Int)
@@ -69,6 +76,17 @@ val TOUR_STEPS = listOf(
     TourStep(TourTarget.PRODUCTS_TAB, R.string.tour_products_title, R.string.tour_products_body),
     TourStep(TourTarget.SETTINGS_TAB, R.string.tour_settings_title, R.string.tour_settings_body),
     TourStep(null, R.string.tour_try_title, R.string.tour_try_body),
+)
+
+/**
+ * The Products tour, the first time the tab opens: the lists (and swiping
+ * between them), the + button (with Label or Receipt in a new product), and
+ * the offline strain catalog. Its last step closes it; it has no sample.
+ */
+val PRODUCTS_TOUR_STEPS = listOf(
+    TourStep(TourTarget.SHELF_LISTS, R.string.shelf_tour_lists_title, R.string.shelf_tour_lists_body),
+    TourStep(TourTarget.SHELF_ADD, R.string.shelf_tour_add_title, R.string.shelf_tour_add_body),
+    TourStep(TourTarget.SHELF_STRAINS, R.string.shelf_tour_strains_title, R.string.shelf_tour_strains_body),
 )
 
 /** Where each ringed control is on screen, in root coordinates. */
@@ -93,10 +111,10 @@ fun bubbleAbove(targetCenterY: Float, screenHeight: Float): Boolean = targetCent
  * screen underneath can't be changed mid-tour; Back skips it.
  */
 @Composable
-fun HomeTour(spots: TourSpots, onDone: () -> Unit, onSample: () -> Unit) {
+fun HomeTour(spots: TourSpots, steps: List<TourStep>, onDone: () -> Unit, onSample: (() -> Unit)?) {
     var index by remember { mutableIntStateOf(0) }
-    val step = TOUR_STEPS[index]
-    val last = index == TOUR_STEPS.lastIndex
+    val step = steps[index]
+    val last = index == steps.lastIndex
     BackHandler(onBack = onDone)
     val hole = step.target?.let { spots.bounds[it] }
     val ring = MaterialTheme.colorScheme.inversePrimary
@@ -129,7 +147,7 @@ fun HomeTour(spots: TourSpots, onDone: () -> Unit, onSample: () -> Unit) {
         }
         TourBubble(
             step = step,
-            counter = stringResource(R.string.tour_counter, index + 1, TOUR_STEPS.size),
+            counter = stringResource(R.string.tour_counter, index + 1, steps.size),
             last = last,
             modifier = placement.padding(horizontal = 16.dp),
             onNext = { index++ },
@@ -147,7 +165,7 @@ private fun TourBubble(
     modifier: Modifier,
     onNext: () -> Unit,
     onSkip: () -> Unit,
-    onSample: () -> Unit,
+    onSample: (() -> Unit)?,
 ) {
     val tourTitle = stringResource(R.string.tour_pane)
     Surface(
@@ -175,9 +193,12 @@ private fun TourBubble(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (last) {
+                if (last && onSample != null) {
                     TextButton(onClick = onSkip) { Text(stringResource(R.string.tour_done), color = MaterialTheme.colorScheme.inverseOnSurface) }
                     Button(onClick = onSample) { Text(stringResource(R.string.tour_try_sample)) }
+                } else if (last) {
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = onSkip) { Text(stringResource(R.string.tour_got_it)) }
                 } else {
                     TextButton(onClick = onSkip) { Text(stringResource(R.string.tour_skip), color = MaterialTheme.colorScheme.inverseOnSurface) }
                     Button(onClick = onNext) { Text(stringResource(R.string.tour_next)) }
@@ -187,11 +208,19 @@ private fun TourBubble(
     }
 }
 
-/** The home screen, with the tour over the whole of it while [showing]. */
+/** The home screen, with [steps] of a tour over the whole of it while [showing]. */
 @Composable
-fun TourHost(spots: TourSpots, showing: Boolean, onDone: () -> Unit, onSample: () -> Unit, content: @Composable () -> Unit) {
+fun TourHost(
+    spots: TourSpots,
+    showing: Boolean,
+    onDone: () -> Unit,
+    onSample: (() -> Unit)?,
+    steps: List<TourStep> = TOUR_STEPS,
+    content: @Composable () -> Unit,
+) {
     Box(Modifier.fillMaxSize()) {
         content()
-        if (showing) HomeTour(spots, onDone, onSample)
+        // Keyed by the steps, so a second tour starts at its first step.
+        if (showing) key(steps) { HomeTour(spots, steps, onDone, onSample) }
     }
 }

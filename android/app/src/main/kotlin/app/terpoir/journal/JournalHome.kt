@@ -164,6 +164,9 @@ fun JournalHome(
     // The home tour, once after setup (HomeTour.kt); Settings replays it.
     showTour: Boolean = false,
     onTourDone: () -> Unit = {},
+    // The Products tour, the first time that tab opens after setup.
+    showProductsTour: Boolean = false,
+    onProductsTourDone: () -> Unit = {},
     privacyCenter: @Composable (onClose: () -> Unit, settings: @Composable () -> Unit) -> Unit,
 ) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
@@ -175,6 +178,12 @@ fun JournalHome(
     val endTour: () -> Unit = {
         touring = false
         onTourDone()
+    }
+    var productsTourPending by remember { mutableStateOf(showProductsTour) }
+    val productsTouring = productsTourPending && !touring && tab == Tab.PRODUCTS && stack.last() == Screen.Home
+    val endProductsTour: () -> Unit = {
+        productsTourPending = false
+        onProductsTourDone()
     }
     // The Products tab's list, here so its "New" button can be the FAB.
     var catalog by remember { mutableStateOf(Catalog.PRODUCTS) }
@@ -285,12 +294,17 @@ fun JournalHome(
             )
             Screen.Home -> TourHost(
                 tourSpots,
-                showing = touring,
-                onDone = endTour,
-                onSample = {
-                    endTour()
-                    stack.add(Screen.SampleSession)
+                showing = touring || productsTouring,
+                onDone = if (touring) endTour else endProductsTour,
+                onSample = if (touring) {
+                    {
+                        endTour()
+                        stack.add(Screen.SampleSession)
+                    }
+                } else {
+                    null
                 },
+                steps = if (touring) TOUR_STEPS else PRODUCTS_TOUR_STEPS,
             ) { Scaffold(
                 bottomBar = {
                     NavigationBar {
@@ -315,6 +329,7 @@ fun JournalHome(
                     // showing; scanning a receipt is in New product.
                     if (tab == Tab.PRODUCTS) {
                         FloatingActionButton(
+                            modifier = Modifier.tourTarget(tourSpots, TourTarget.SHELF_ADD),
                             onClick = {
                                 stack.add(
                                     when (catalog) {
@@ -368,7 +383,7 @@ fun JournalHome(
                     ) {
                         stack.add(Screen.Session(it))
                     }
-                    Tab.PRODUCTS -> CatalogLists(repo, revision, padding, catalog, { catalog = it }) { stack.add(it) }
+                    Tab.PRODUCTS -> CatalogLists(repo, revision, padding, catalog, { catalog = it }, tourSpots) { stack.add(it) }
                     Tab.SETTINGS -> Column(Modifier.padding(padding)) {
                         privacyCenter({ tab = Tab.JOURNAL }) {
                             SettingsGroup(stringResource(R.string.settings_journal)) {
@@ -376,7 +391,11 @@ fun JournalHome(
                             }
                             SettingsGroup(stringResource(R.string.settings_phone)) {
                                 SettingsRow(stringResource(R.string.theme_title), stringResource(appearance.theme.title)) { stack.add(Screen.Theme) }
-                                SettingsRow(stringResource(R.string.tour_replay), stringResource(R.string.tour_replay_hint)) { touring = true }
+                                SettingsRow(stringResource(R.string.tour_replay), stringResource(R.string.tour_replay_hint)) {
+                                    // Both tours: the Products one waits for that tab.
+                                    touring = true
+                                    productsTourPending = true
+                                }
                             }
                         }
                     }
@@ -638,6 +657,7 @@ private fun CatalogLists(
     padding: PaddingValues,
     catalog: Catalog,
     onCatalog: (Catalog) -> Unit,
+    tourSpots: TourSpots,
     onOpen: (Screen) -> Unit,
 ) {
     // "What I track": hidden strains or brands lose their lists.
@@ -710,12 +730,13 @@ private fun CatalogLists(
     }
     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
         Box(modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().tourTarget(tourSpots, TourTarget.SHELF_LISTS)) {
                 catalogs.forEachIndexed { index, c ->
                     SegmentedButton(
                         selected = catalog == c,
                         onClick = { scope.launch { pager.animateScrollToPage(index) } },
                         shape = SegmentedButtonDefaults.itemShape(index, catalogs.size),
+                        modifier = if (c == Catalog.STRAINS) Modifier.tourTarget(tourSpots, TourTarget.SHELF_STRAINS) else Modifier,
                         // No checkmark: the fill already marks the selection, and
                         // the icon squeezed "Products" onto two lines.
                         icon = {},
