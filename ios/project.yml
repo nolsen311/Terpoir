@@ -36,7 +36,14 @@ targets:
   Terpoir:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - App
+      # The offline strain catalog and its MIT notice, from the core's data
+      # (docs/design-decisions.md, "Offline strain catalog"), as on Android.
+      - path: ../core/crates/terpoir-catalog/data/strains-kushy.tsv
+        buildPhase: resources
+      - path: ../core/crates/terpoir-catalog/data/LICENSE-kushy.txt
+        buildPhase: resources
     dependencies:
       - package: TerpoirCore
     info:
