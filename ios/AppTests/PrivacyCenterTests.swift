@@ -32,7 +32,7 @@ final class PrivacyCenterTests: XCTestCase {
     }
 
     func testEveryToggleHasItsWholeCard() {
-        let toggles = KeyboardProtection.toggles + [JournalToggles.symptoms, VoiceSettings.toggle]
+        let toggles = KeyboardProtection.toggles + [JournalToggles.symptoms, VoiceSettings.toggle, WebLookup.toggle]
         XCTAssertEqual(Set(toggles.map(\.id)).count, toggles.count)
         for toggle in toggles {
             for text in [toggle.title, toggle.does, toggle.leaves, toggle.who, toggle.undo] {
@@ -45,5 +45,10 @@ final class PrivacyCenterTests: XCTestCase {
         XCTAssertEqual("privacy." + VoiceSettings.toggle.id, VoiceSettings.firstKey)
         // Voice is the private default (keyboards see typing).
         XCTAssertTrue(VoiceSettings.toggle.defaultOn)
+    }
+
+    func testTheWebLookupToggleIsOffAndKeptWhereTheStrainEditorReadsIt() {
+        XCTAssertFalse(WebLookup.toggle.defaultOn)
+        XCTAssertEqual("privacy." + WebLookup.toggle.id, WebLookup.key)
     }
 }
