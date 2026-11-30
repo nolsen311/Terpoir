@@ -8,7 +8,9 @@ import TerpoirCore
 /// A session: when, what was had (one product, method and dose), going in
 /// (intention, solo or with others, mood before), effects, the timeline,
 /// targeted symptoms (while the Privacy Center shows them), mood after, a
-/// rating and whether you'd have it again. Fields it doesn't show yet
+/// rating and whether you'd have it again, and its notes, with what they
+/// name suggested back ("From what you said", docs/design-decisions.md,
+/// "One add button"). Fields it doesn't show yet
 /// (spot, attachments...) and fields hidden in "What I track" are
 /// kept as they are.
 struct SessionEditor: View {
@@ -38,6 +40,12 @@ struct SessionEditor: View {
     @AppStorage(JournalToggles.symptomsKey) private var showSymptoms = false
     @State private var error: String?
     @State private var confirmDelete = false
+    /// The saved session: `id`, or a new one once saved to hold a note.
+    @State private var savedId: String?
+    @State private var notes: [Entry<SnippetData>] = []
+    @State private var heard: [HeardSuggestion] = []
+    @State private var refused: Set<String> = []
+    @State private var noteTarget: NoteTarget?
 
     private let vocab = vocabulary()
 
@@ -48,8 +56,39 @@ struct SessionEditor: View {
             .map { ($0.id, names.title($0.data)) }
             .sorted { $0.1.title.localizedCaseInsensitiveCompare($1.1.title) == .orderedAscending }
         let tracking = repo.tracking()
+        let offered = heard.filter { suggestion in
+            switch suggestion.kind {
+            case .product: return product.isEmpty && !refused.contains(suggestion.id)
+            case .effect: return !effects.contains(suggestion.value) && !refused.contains(suggestion.id)
+            }
+        }
         Form {
             DatePicker("When", selection: $when)
+            if !offered.isEmpty {
+                Section("From what you said") {
+                    ForEach(offered) { suggestion in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(suggestion.kind == .product
+                                    ? "\(productName(suggestion.value, names)) as the product"
+                                    : label(suggestion.value))
+                                    .font(.headline)
+                                Text("“\(suggestion.words)”").font(.footnote).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Add") {
+                                switch suggestion.kind {
+                                case .product: product = suggestion.value
+                                case .effect: effects.insert(suggestion.value)
+                                }
+                            }
+                            .buttonStyle(.borderless)
+                            Button("No") { refused.insert(suggestion.id) }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                }
+            }
             Section("What you had") {
                 Picker("Product", selection: $product) {
                     Text("No product").tag("")
@@ -124,6 +163,14 @@ struct SessionEditor: View {
                     Text("No").tag(Bool?.some(false))
                 }
             }
+            Section("Notes") {
+                ForEach(notes, id: \.id) { note in
+                    Button { noteTarget = NoteTarget(id: note.id) } label: {
+                        Text(note.data.text).lineLimit(2).foregroundStyle(.primary)
+                    }
+                }
+                Button("Add a note", action: addNote)
+            }
             if let error {
                 Text(error).foregroundStyle(.red)
             }
@@ -131,7 +178,7 @@ struct SessionEditor: View {
                 Button("Delete session", role: .destructive) { confirmDelete = true }
             }
         }
-        .navigationTitle(id == nil ? "New session" : "Session")
+        .navigationTitle(id == nil ? "New entry" : "Entry")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -144,10 +191,55 @@ struct SessionEditor: View {
             }
         }
         .onAppear(perform: load)
+        .sheet(item: $noteTarget, onDismiss: refreshNotes) { target in
+            NavigationStack {
+                NoteEditor(repo: repo, id: target.id, session: savedId)
+            }
+        }
+    }
+
+    /// A note belongs to a saved session, so a new one is saved first; the
+    /// editor stays open (as on Android).
+    private func addNote() {
+        if savedId == nil {
+            guard let session = build() else { return }
+            do {
+                let newId = try repo.saveSession(id: nil, session)
+                savedId = newId
+                loaded = repo.session(newId)
+            } catch {
+                self.error = "The session couldn't be saved. Try again."
+                return
+            }
+        }
+        noteTarget = NoteTarget(id: nil)
+    }
+
+    /// The session's notes, and what their words name.
+    private func refreshNotes() {
+        guard let savedId else { return }
+        notes = repo.sessionNotes(savedId)
+        let text = notes.map(\.data.text).joined(separator: "\n")
+        heard = text.isEmpty ? [] : heardSuggestions(
+            text: text,
+            products: repo.productsInText(text),
+            tags: repo.suggestTags(text),
+            coreEffects: vocab.coreEffects
+        )
+    }
+
+    private func productName(_ productId: String, _ names: CatalogNames) -> String {
+        guard let data = repo.product(productId) else { return "" }
+        let title = names.title(data)
+        return [title.title, title.brand].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func load() {
         if method.isEmpty { method = vocab.methods.first ?? "" }
+        if savedId == nil, let id {
+            savedId = id
+            refreshNotes()
+        }
         guard let id, loaded == nil, let session = repo.session(id) else { return }
         loaded = session
         when = Date(timeIntervalSince1970: Double(session.when.unixMs) / 1000)
@@ -173,12 +265,24 @@ struct SessionEditor: View {
     }
 
     private func save() {
+        guard let session = build() else { return }
+        do {
+            try repo.saveSession(id: savedId, session)
+            dismiss()
+        } catch {
+            self.error = "The session couldn't be saved. Try again."
+        }
+    }
+
+    /// The session as the editor holds it, or nil (with `error` set) when a
+    /// field doesn't read.
+    private func build() -> SessionData? {
         let doseText = dose.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
         var doseMilli: Int64?
         if !doseText.isEmpty {
             guard let value = Double(doseText), value >= 0 else {
                 error = "The dose isn't a number."
-                return
+                return nil
             }
             doseMilli = Int64((value * 1000).rounded())
         }
@@ -224,18 +328,50 @@ struct SessionEditor: View {
         let savedOrder = (loaded?.symptoms ?? []).map(\.tag).filter { symptoms[$0] != nil }
         let added = symptoms.keys.filter { !savedOrder.contains($0) }.sorted { "\($0)" < "\($1)" }
         session.symptoms = (savedOrder + added).map { SymptomData(tag: $0, result: symptoms[$0] ?? "not_rated") }
-        do {
-            try repo.saveSession(id: id, session)
-            dismiss()
-        } catch {
-            self.error = "The session couldn't be saved. Try again."
-        }
+        return session
     }
 
     static func amount(_ milli: Int64) -> String {
         let value = Double(milli) / 1000
         return value == value.rounded() ? String(Int64(value)) : String(value)
     }
+}
+
+/// A note to open over the entry editor; `id` nil for a new one.
+private struct NoteTarget: Identifiable {
+    let id: String?
+}
+
+/// One "From what you said" suggestion: a product (by ID) or a built-in
+/// effect (by slug), with the words it came from.
+struct HeardSuggestion: Identifiable, Equatable {
+    enum Kind: String { case product, effect }
+    let kind: Kind
+    let value: String
+    let words: String
+    var id: String { "\(kind.rawValue):\(value)" }
+}
+
+/// What a session's notes name: the products the core finds in `text`,
+/// then the core effects its tag suggestions mention (the editor shows the
+/// built-in effects only, as its Effects section does).
+func heardSuggestions(text: String, products: [ProductMention], tags: [TagSuggestion], coreEffects: [String]) -> [HeardSuggestion] {
+    let found = products.map {
+        HeardSuggestion(kind: .product, value: $0.id, words: quoteSpan(text, $0.start, $0.end))
+    }
+    let effects = tags.compactMap { tag -> HeardSuggestion? in
+        guard tag.category == "effect", case let .builtin(slug) = tag.tag, coreEffects.contains(slug) else { return nil }
+        return HeardSuggestion(kind: .effect, value: slug, words: quoteSpan(text, tag.start, tag.end))
+    }
+    return found + effects
+}
+
+/// The words of `text` between two UTF-16 offsets (the core's spans).
+func quoteSpan(_ text: String, _ start: UInt32, _ end: UInt32) -> String {
+    let utf16 = text.utf16
+    let from = min(Int(start), utf16.count)
+    let to = max(from, min(Int(end), utf16.count))
+    return String(utf16[utf16.index(utf16.startIndex, offsetBy: from)..<utf16.index(utf16.startIndex, offsetBy: to)]) ?? ""
 }
 
 /// A mood from 1 (low) to 5 (great), as Android's scale, or none.

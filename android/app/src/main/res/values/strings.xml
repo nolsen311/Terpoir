@@ -288,12 +288,17 @@
     <string name="tour_skip">Skip</string>
     <string name="tour_next">Next</string>
     <string name="tour_done">Done</string>
-    <string name="tour_session_title">Log a session</string>
-    <string name="tour_session_body">Tap here after you try something: what you had, how much, and how it felt. Everything else is optional.</string>
-    <string name="tour_note_title">Jot a note</string>
-    <string name="tour_note_body">Say it or type it. Speech is turned into text on your phone, and Terpoir suggests tags from your words.</string>
+    <string name="tour_got_it">Got it</string>
+    <string name="shelf_tour_lists_title">Four lists in one place</string>
+    <string name="shelf_tour_lists_body">Products, strains, brands and spots. Tap one, or swipe sideways to move between them.</string>
+    <string name="shelf_tour_add_title">One button to add</string>
+    <string name="shelf_tour_add_body">+ adds to whichever list you\'re on. In a new product, the camera reads a label, or a whole receipt at once, on your phone.</string>
+    <string name="shelf_tour_strains_title">Strains you don\'t have to type</string>
+    <string name="shelf_tour_strains_body">On Strains, the offline catalog suggests names, types and parents as you type. Nothing is looked up online.</string>
+    <string name="tour_entry_title">Log an entry</string>
+    <string name="tour_entry_body">Tap + after you try something: what you had, how much, and how it felt, or just a note. Everything is optional.</string>
     <string name="tour_products_title">Your shelf</string>
-    <string name="tour_products_body">Products, strains, brands and spots. Scan a label or a receipt and the details fill themselves in.</string>
+    <string name="tour_products_body">Products, strains, brands and spots. We\'ll show you around when you open it.</string>
     <string name="tour_settings_title">You\'re in control</string>
     <string name="tour_settings_body">The Privacy Center is here. Anything that could share something stays off until you turn it on, Insights included.</string>
     <string name="tour_try_title">Want to try it?</string>
@@ -611,10 +616,10 @@
     <string name="label_catalog_strains">Also on the label, from the strain catalog:</string>
     <string name="label_catalog_add">Add %1$s</string>
     <string name="scan_label_filled">Filled in from the label. Check each field before saving.</string>
-    <string name="scan_code">Scan code</string>
-    <string name="scan_code_hint">Point at a barcode, QR code or package tag. It is read on your phone; nothing is photographed.</string>
     <string name="scan_receipt">Scan receipt</string>
-    <string name="product_scan">Scan the label or package code</string>
+    <string name="product_scan">Scan a label or a receipt</string>
+    <string name="scan_choice_label">Label</string>
+    <string name="scan_choice_receipt">Receipt</string>
     <string name="scan_receipt_hint">Fit the whole receipt in the frame. It is read on your phone and never saved: you check it on screen, and it is gone when you leave. Only the lines you confirm are saved.</string>
     <string name="scan_take_photo">Take photo</string>
     <string name="scan_reading">Reading…</string>
@@ -780,6 +785,10 @@
     <string name="receipt_new_product">New product</string>
     <string name="terpene_custom">Custom terpene</string>
     <string name="note_new">New note</string>
+    <string name="voice_note_new">Add a voice note</string>
+    <string name="heard_title">From what you said</string>
+    <string name="heard_product">%1$s as the product · “%2$s”</string>
+    <string name="heard_effect">%1$s · “%2$s”</string>
     <string name="note_edit">Edit note</string>
     <string name="note_text">Note</string>
     <string name="note_delete">Delete note</string>
@@ -1041,6 +1050,7 @@
     </plurals>
     <string name="capture_added_while_locked">Added while locked</string>
     <string name="capture_keep">Keep</string>
+    <string name="capture_attach">Attach to an entry</string>
     <string name="capture_discard">Discard</string>
     <string name="capture_discard_title">Discard this note?</string>
     <string name="map_provider_title">Map provider</string>

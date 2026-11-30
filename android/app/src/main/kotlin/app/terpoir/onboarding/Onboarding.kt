@@ -107,6 +107,9 @@ class Onboarding(context: Context, private val offersGoogleMaps: Boolean = false
      * Settings, "Show me around", replays it any time.
      */
     var tourPending: Boolean by mutableStateOf(prefs.getBoolean(KEY_TOUR, false))
+
+    /** The Products tour waits for that tab's first opening after setup. */
+    var productsTourPending: Boolean by mutableStateOf(prefs.getBoolean(KEY_PRODUCTS_TOUR, false))
         private set
 
     /** The user answered the Google Maps question (either way). */
@@ -176,15 +179,22 @@ class Onboarding(context: Context, private val offersGoogleMaps: Boolean = false
 
     /** The Privacy Center tour is done. */
     fun finish() {
-        prefs.edit().putBoolean(KEY_COMPLETE, true).putBoolean(KEY_TOUR, true).apply()
+        prefs.edit().putBoolean(KEY_COMPLETE, true).putBoolean(KEY_TOUR, true).putBoolean(KEY_PRODUCTS_TOUR, true).apply()
         complete = true
         tourPending = true
+        productsTourPending = true
     }
 
     /** The home tour was finished or skipped. */
     fun tourShown() {
         prefs.edit().putBoolean(KEY_TOUR, false).apply()
         tourPending = false
+    }
+
+    /** The Products tour was finished or skipped. */
+    fun productsTourShown() {
+        prefs.edit().putBoolean(KEY_PRODUCTS_TOUR, false).apply()
+        productsTourPending = false
     }
 
     private companion object {
@@ -194,5 +204,6 @@ class Onboarding(context: Context, private val offersGoogleMaps: Boolean = false
         const val KEY_COMPLETE = "complete"
         const val KEY_MAP_CHOICE = "map_choice_made"
         const val KEY_TOUR = "home_tour_pending"
+        const val KEY_PRODUCTS_TOUR = "products_tour_pending"
     }
 }

@@ -32,7 +32,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +42,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,7 +101,7 @@ private sealed interface Screen {
     data object Home : Screen
 
     /** [spot]: a new session at that spot ("Log a session here"). */
-    data class Session(val id: String?, val spot: String? = null) : Screen
+    data class Session(val id: String?, val spot: String? = null, val attach: String? = null) : Screen
 
     data class Product(val id: String?) : Screen
 
@@ -165,6 +164,9 @@ fun JournalHome(
     // The home tour, once after setup (HomeTour.kt); Settings replays it.
     showTour: Boolean = false,
     onTourDone: () -> Unit = {},
+    // The Products tour, the first time that tab opens after setup.
+    showProductsTour: Boolean = false,
+    onProductsTourDone: () -> Unit = {},
     privacyCenter: @Composable (onClose: () -> Unit, settings: @Composable () -> Unit) -> Unit,
 ) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
@@ -176,6 +178,12 @@ fun JournalHome(
     val endTour: () -> Unit = {
         touring = false
         onTourDone()
+    }
+    var productsTourPending by remember { mutableStateOf(showProductsTour) }
+    val productsTouring = productsTourPending && !touring && tab == Tab.PRODUCTS && stack.last() == Screen.Home
+    val endProductsTour: () -> Unit = {
+        productsTourPending = false
+        onProductsTourDone()
     }
     // The Products tab's list, here so its "New" button can be the FAB.
     var catalog by remember { mutableStateOf(Catalog.PRODUCTS) }
@@ -251,7 +259,7 @@ fun JournalHome(
 
     CompositionLocalProvider(LocalTracking provides tracking) {
         when (val screen = stack.last()) {
-            is Screen.Session -> SessionEditor(repo, vocab, settings, checkIns, screen.id, pop, spotForNew = screen.spot)
+            is Screen.Session -> SessionEditor(repo, vocab, settings, checkIns, screen.id, pop, spotForNew = screen.spot, attachNote = screen.attach)
             is Screen.CheckIn -> CheckInScreen(repo, vocab, screen.session, pop)
             is Screen.Spot -> SpotEditor(repo, screen.id, mapToggle, searchToggle, settings, settings.purchasePrompts, pop)
             is Screen.Product -> ProductEditor(
@@ -260,6 +268,13 @@ fun JournalHome(
                 scan,
                 screen.id,
                 onOpenProduct = { other -> stack[stack.lastIndex] = Screen.Product(other) },
+                // A new product can come from a receipt instead, while purchases
+                // are tracked: the receipt scan, which may add several.
+                onReceipt = if (screen.id == null && tracking.shows(DataPoint.PURCHASES)) {
+                    { stack[stack.lastIndex] = Screen.Receipt }
+                } else {
+                    null
+                },
                 onDone = pop,
             )
             Screen.Receipt -> ReceiptScreen(repo, scan, pop)
@@ -279,12 +294,17 @@ fun JournalHome(
             )
             Screen.Home -> TourHost(
                 tourSpots,
-                showing = touring,
-                onDone = endTour,
-                onSample = {
-                    endTour()
-                    stack.add(Screen.SampleSession)
+                showing = touring || productsTouring,
+                onDone = if (touring) endTour else endProductsTour,
+                onSample = if (touring) {
+                    {
+                        endTour()
+                        stack.add(Screen.SampleSession)
+                    }
+                } else {
+                    null
                 },
+                steps = if (touring) TOUR_STEPS else PRODUCTS_TOUR_STEPS,
             ) { Scaffold(
                 bottomBar = {
                     NavigationBar {
@@ -304,60 +324,43 @@ fun JournalHome(
                     }
                 },
                 floatingActionButton = {
-                    // Products: "New" for whichever list is showing.
+                    // One round + on every tab that adds (docs/design-decisions.md,
+                    // "One add button"): on Products, "New" for whichever list is
+                    // showing; scanning a receipt is in New product.
                     if (tab == Tab.PRODUCTS) {
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            // Scanning a receipt is the products list's second action
-                            // (maintainer, 2026-10-15), while purchases are tracked.
-                            if (catalog == Catalog.PRODUCTS && tracking.shows(DataPoint.PURCHASES)) {
-                                SmallFloatingActionButton(onClick = { stack.add(Screen.Receipt) }) {
-                                    Icon(painterResource(R.drawable.ic_scan), contentDescription = stringResource(R.string.scan_receipt))
-                                }
-                            }
-                            ExtendedFloatingActionButton(
-                                onClick = {
-                                    stack.add(
-                                        when (catalog) {
-                                            Catalog.PRODUCTS -> Screen.Product(null)
-                                            Catalog.STRAINS -> Screen.Strain(null)
-                                            Catalog.BRANDS -> Screen.Brand(null)
-                                            Catalog.SPOTS -> Screen.Spot(null)
-                                        },
-                                    )
-                                },
-                                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            when (catalog) {
-                                                Catalog.PRODUCTS -> R.string.product_new
-                                                Catalog.STRAINS -> R.string.strain_new
-                                                Catalog.BRANDS -> R.string.brand_new
-                                                Catalog.SPOTS -> R.string.spot_new
-                                            },
-                                        ),
-                                    )
-                                },
+                        FloatingActionButton(
+                            modifier = Modifier.tourTarget(tourSpots, TourTarget.SHELF_ADD),
+                            onClick = {
+                                stack.add(
+                                    when (catalog) {
+                                        Catalog.PRODUCTS -> Screen.Product(null)
+                                        Catalog.STRAINS -> Screen.Strain(null)
+                                        Catalog.BRANDS -> Screen.Brand(null)
+                                        Catalog.SPOTS -> Screen.Spot(null)
+                                    },
+                                )
+                            },
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_add),
+                                contentDescription = stringResource(
+                                    when (catalog) {
+                                        Catalog.PRODUCTS -> R.string.product_new
+                                        Catalog.STRAINS -> R.string.strain_new
+                                        Catalog.BRANDS -> R.string.brand_new
+                                        Catalog.SPOTS -> R.string.spot_new
+                                    },
+                                ),
                             )
                         }
                     }
+                    // On the journal, a new entry: a note is part of it.
                     if (tab == Tab.JOURNAL) {
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            // A note is the secondary action (maintainer, 2026-10-15);
-                            // it still opens by voice unless the user chose typing.
-                            SmallFloatingActionButton(
-                                onClick = { stack.add(Screen.Note(null)) },
-                                modifier = Modifier.tourTarget(tourSpots, TourTarget.NEW_NOTE),
-                            ) {
-                                Icon(painterResource(R.drawable.ic_note_add), contentDescription = stringResource(R.string.note_new))
-                            }
-                            // A new session is the main action.
-                            ExtendedFloatingActionButton(
-                                onClick = { stack.add(Screen.Session(null)) },
-                                modifier = Modifier.tourTarget(tourSpots, TourTarget.NEW_SESSION),
-                                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                                text = { Text(stringResource(R.string.session_new)) },
-                            )
+                        FloatingActionButton(
+                            onClick = { stack.add(Screen.Session(null)) },
+                            modifier = Modifier.tourTarget(tourSpots, TourTarget.NEW_ENTRY),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.session_new))
                         }
                     }
                 },
@@ -373,13 +376,14 @@ fun JournalHome(
                         revision,
                         padding,
                         onOpenNote = { stack.add(Screen.Note(it)) },
+                        onAttachNote = { stack.add(Screen.Session(null, attach = it)) },
                         onSessionAt = { stack.add(Screen.Session(null, spot = it)) },
                         onInsights = { stack.add(Screen.Insights) },
                         onPurchase = { stack.add(Screen.Receipt) },
                     ) {
                         stack.add(Screen.Session(it))
                     }
-                    Tab.PRODUCTS -> CatalogLists(repo, revision, padding, catalog, { catalog = it }) { stack.add(it) }
+                    Tab.PRODUCTS -> CatalogLists(repo, revision, padding, catalog, { catalog = it }, tourSpots) { stack.add(it) }
                     Tab.SETTINGS -> Column(Modifier.padding(padding)) {
                         privacyCenter({ tab = Tab.JOURNAL }) {
                             SettingsGroup(stringResource(R.string.settings_journal)) {
@@ -387,7 +391,11 @@ fun JournalHome(
                             }
                             SettingsGroup(stringResource(R.string.settings_phone)) {
                                 SettingsRow(stringResource(R.string.theme_title), stringResource(appearance.theme.title)) { stack.add(Screen.Theme) }
-                                SettingsRow(stringResource(R.string.tour_replay), stringResource(R.string.tour_replay_hint)) { touring = true }
+                                SettingsRow(stringResource(R.string.tour_replay), stringResource(R.string.tour_replay_hint)) {
+                                    // Both tours: the Products one waits for that tab.
+                                    touring = true
+                                    productsTourPending = true
+                                }
                             }
                         }
                     }
@@ -425,6 +433,7 @@ private fun JournalList(
     revision: Int,
     padding: PaddingValues,
     onOpenNote: (String) -> Unit,
+    onAttachNote: (String) -> Unit,
     onSessionAt: (String) -> Unit,
     onInsights: () -> Unit,
     onPurchase: () -> Unit,
@@ -521,6 +530,7 @@ private fun JournalList(
                         }
                     },
                     onDiscard = { discarding = entry.id },
+                    onAttach = { onAttachNote(entry.id) },
                 ) { onOpenNote(entry.id) }
             }
         }
@@ -593,6 +603,7 @@ private fun NoteCard(
     customNames: Map<String, String>,
     onKeep: () -> Unit,
     onDiscard: () -> Unit,
+    onAttach: () -> Unit,
     onClick: () -> Unit,
 ) {
     Card(
@@ -620,6 +631,8 @@ private fun NoteCard(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onKeep) { Text(stringResource(R.string.capture_keep)) }
+                    // Into a new entry, with suggestions from its words.
+                    TextButton(onClick = onAttach) { Text(stringResource(R.string.capture_attach)) }
                     TextButton(onClick = onDiscard) { Text(stringResource(R.string.capture_discard)) }
                 }
             }
@@ -644,6 +657,7 @@ private fun CatalogLists(
     padding: PaddingValues,
     catalog: Catalog,
     onCatalog: (Catalog) -> Unit,
+    tourSpots: TourSpots,
     onOpen: (Screen) -> Unit,
 ) {
     // "What I track": hidden strains or brands lose their lists.
@@ -716,12 +730,13 @@ private fun CatalogLists(
     }
     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
         Box(modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().tourTarget(tourSpots, TourTarget.SHELF_LISTS)) {
                 catalogs.forEachIndexed { index, c ->
                     SegmentedButton(
                         selected = catalog == c,
                         onClick = { scope.launch { pager.animateScrollToPage(index) } },
                         shape = SegmentedButtonDefaults.itemShape(index, catalogs.size),
+                        modifier = if (c == Catalog.STRAINS) Modifier.tourTarget(tourSpots, TourTarget.SHELF_STRAINS) else Modifier,
                         // No checkmark: the fill already marks the selection, and
                         // the icon squeezed "Products" onto two lines.
                         icon = {},

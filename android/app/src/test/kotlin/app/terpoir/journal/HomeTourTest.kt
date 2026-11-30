@@ -13,9 +13,11 @@ import org.junit.Test
 class HomeTourTest {
     @Test
     fun everyControlIsRingedOnceAndTheLastStepOffersTheSample() {
-        val targets = TOUR_STEPS.dropLast(1).map { it.target }
-        assertEquals(TourTarget.entries.toSet(), targets.toSet())
-        assertEquals(targets.size, targets.toSet().size)
+        val home = TOUR_STEPS.dropLast(1).map { it.target }
+        val shelf = PRODUCTS_TOUR_STEPS.map { it.target }
+        // Between them the two tours ring every target, each once.
+        assertEquals(TourTarget.entries.toSet(), (home + shelf).toSet())
+        assertEquals(home.size + shelf.size, (home + shelf).toSet().size)
         assertNull(TOUR_STEPS.last().target)
     }
 

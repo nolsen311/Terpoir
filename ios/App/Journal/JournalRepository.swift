@@ -90,6 +90,19 @@ final class JournalRepository: ObservableObject {
         try journal.forgetInsightFeedback(nowMs: now)
     }
 
+    /// A session's notes, oldest first (as Android's `sessionSnippets`).
+    func sessionNotes(_ session: String) -> [Entry<SnippetData>] {
+        all(.snippet) { try self.journal.getSnippet(id: $0) }
+            .filter { $0.data.session == session }
+            .sorted { $0.data.at.unixMs < $1.data.at.unixMs }
+    }
+
+    /// The user's products that `text` names, for "From what you said"
+    /// (the core matches them, on the device).
+    func productsInText(_ text: String) -> [ProductMention] {
+        (try? journal.productsInText(text: text)) ?? []
+    }
+
     /// Keyword tag suggestions for `text`, matched on the device by the core.
     func suggestTags(_ text: String) -> [TagSuggestion] {
         (try? journal.suggestTags(text: text)) ?? []

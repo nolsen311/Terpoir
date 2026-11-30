@@ -134,6 +134,7 @@ without it.
       entry's note, with product and effect suggestions from the core;
       only + buttons on the Products tab, with Label or Receipt in New
       product; a first-visit Products tour. Core, then Android, then iOS.
+      (Core: #290. Android: #294. iOS: I5 P1 and P2.)
 - [x] R8 log stripping; release builds log nothing.
 
 ## Phase 3: Journaling features
@@ -677,9 +678,12 @@ home tours. Each brings an Android feature over as its decision records
 it, through the core, with its Privacy Center pair where it has one, and
 ticks the matching I3 item where it finishes one. Exceptions need a
 logged decision.
-- [ ] P1. Notes on a session and the one add button: a single + opening
+- [x] P1. Notes on a session and the one add button: a single + opening
       the session editor, its Notes icon, and "From what you said"
-      suggestions (`products_in_text`, tags) for typed notes.
+      suggestions (`products_in_text`, tags) for typed notes. (2026-11-30:
+      the + opens a new entry; its Notes section lists the entry's notes and
+      adds one, saving a new entry first; "From what you said" offers the
+      product and the core effects its notes name, with Add and No.)
 - [ ] P2. On-device voice notes (Speech, on-device recognition only): the
       editor's mic button, the first-use card, "New notes start with
       voice".
