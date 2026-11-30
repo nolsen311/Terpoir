@@ -10,12 +10,18 @@ import TerpoirCore
 /// device by the core, appear as the text changes, each quoting the words
 /// it came from; only the tags the user accepts or adds are saved, with
 /// where they came from (docs/design-decisions.md, "Tag extraction").
-/// Voice notes come later. A new note opened from an entry belongs to it
-/// (`session`).
+/// A new note can be spoken: on-device recognition only (`Dictation`),
+/// after a first-use card that asks speak or type. A new note opened from an
+/// entry belongs to it (`session`); the entry's mic button asks for voice
+/// (`startVoice`), whatever the default.
 struct NoteEditor: View {
     @ObservedObject var repo: JournalRepository
     let id: String?
     var session: String?
+    var startVoice: Bool?
+    @StateObject private var dictation = Dictation()
+    @AppStorage(VoiceSettings.firstKey) private var voiceFirst = true
+    @AppStorage(VoiceSettings.introSeenKey) private var introSeen = false
     @Environment(\.dismiss) private var dismiss
 
     @State private var loaded: SnippetData?
@@ -31,6 +37,19 @@ struct NoteEditor: View {
         let custom = noteTagCategories.flatMap { repo.tags(category: $0) }
         let names = Dictionary(uniqueKeysWithValues: custom.map { ($0.id, $0.data.name) })
         Form {
+            if id == nil {
+                Section {
+                    if introSeen {
+                        DictationControls(dictation: dictation, onSpeak: listen, onType: {})
+                    } else {
+                        VoiceIntroCard { voice in
+                            voiceFirst = voice
+                            introSeen = true
+                            if voice { listen() }
+                        }
+                    }
+                }
+            }
             Section("Note") {
                 TextEditor(text: $text)
                     .frame(minHeight: 160)
@@ -108,7 +127,17 @@ struct NoteEditor: View {
         } message: {
             Text("Its key is destroyed, so it can't be recovered.")
         }
-        .onAppear(perform: load)
+        .onAppear {
+            load()
+            if VoiceSettings.startsListening(isNew: id == nil, startVoice: startVoice, voiceFirst: voiceFirst, introSeen: introSeen) {
+                listen()
+            }
+        }
+        .onDisappear { dictation.stop() }
+    }
+
+    private func listen() {
+        dictation.start { spoken in text = appendSpoken(text, spoken) }
     }
 
     private func load() {
@@ -119,6 +148,7 @@ struct NoteEditor: View {
     }
 
     private func save() {
+        dictation.stop()
         let now = Date()
         var note = loaded ?? SnippetData(
             session: session,
