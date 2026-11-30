@@ -103,6 +103,9 @@ struct DataView: View {
             } footer: {
                 Text("Choose which details your journal keeps. Applies on every device you sync with.")
             }
+            Section {
+                NavigationLink("Open-source licences") { OpenSourceLicencesView() }
+            }
         }
         .navigationTitle("Your data")
         .fileExporter(

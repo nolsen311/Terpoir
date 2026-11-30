@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Terpoir-AppStore-exception
+# Copyright (C) 2026 The Terpoir Authors
+# See LICENSING.md for the additional permission under GPLv3 section 7.
+#
+# What the Android app bundles that no dependency manifest describes, for
+# its "Open-source licences" screen (docs/design-decisions.md, "Open-source
+# licences"). core/tools/notices reads this with the core's own
+# core/notices.toml (build.gradle.kts, generateCoreNotices); Android
+# libraries are listed from their POMs and the core's crates from
+# Cargo.lock, so neither belongs here.
+#
+# Each [[component]]: section, name, version, license (SPDX), url, files
+# (licence texts, relative to this file), and optionally note.
+
+[[component]]
+section = "Fonts"
+name = "Fraunces"
+license = "OFL-1.1"
+url = "https://github.com/undercasetype/Fraunces"
+files = ["src/main/assets/licenses/Fraunces-OFL.txt"]
+
+[[component]]
+section = "Fonts"
+name = "Work Sans"
+license = "OFL-1.1"
+url = "https://github.com/weiweihuanghuang/Work-Sans"
+files = ["src/main/assets/licenses/WorkSans-OFL.txt"]
+
+# Text recognition (android/ocr/README.md): bundled in the foss app, and in
+# Play's on-demand module, from JitPack or from source (ocr-native), so it
+# is listed here rather than from a POM. Tesseract, Leptonica and libpng
+# carry no version: the JitPack and from-source builds pin different ones
+# (ocr-native/sources.txt).
+[[component]]
+section = "Text recognition"
+name = "Tesseract4Android"
+version = "4.9.0"
+license = "Apache-2.0"
+url = "https://github.com/adaptech-cz/Tesseract4Android"
+files = ["src/main/assets/licenses/Apache-2.0.txt"]
+
+[[component]]
+section = "Text recognition"
+name = "Tesseract OCR"
+license = "Apache-2.0"
+url = "https://github.com/tesseract-ocr/tesseract"
+note = "With its English model (tessdata_fast)"
+files = ["src/main/assets/licenses/Apache-2.0.txt"]
+
+[[component]]
+section = "Text recognition"
+name = "Leptonica"
+license = "BSD-2-Clause"
+url = "http://www.leptonica.org"
+files = ["src/main/assets/licenses/Leptonica.txt"]
+
+[[component]]
+section = "Text recognition"
+name = "libpng"
+license = "libpng-2.0"
+url = "http://www.libpng.org/pub/png/libpng.html"
+files = ["src/main/assets/licenses/libpng.txt"]
+
+[[component]]
+section = "Text recognition"
+name = "libjpeg"
+version = "9f"
+license = "IJG"
+url = "https://ijg.org"
+note = "This software is based in part on the work of the Independent JPEG Group."
+files = ["src/main/assets/licenses/libjpeg-IJG.txt"]

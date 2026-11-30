@@ -291,6 +291,17 @@ abstract class CargoNdkBuild : DefaultTask() {
  * from that.
  */
 abstract class UniffiBindgen : DefaultTask() {
+    companion object {
+        /**
+         * The host build of the library and the build tools, the same for
+         * every task that needs one of them (generateCoreNotices too), so
+         * Cargo builds once.
+         */
+        val HOST_BUILD = listOf(
+            "cargo", "build", "--locked", "-p", "terpoir-ffi", "-p", "uniffi-bindgen", "-p", "terpoir-notices",
+        )
+    }
+
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sources: ConfigurableFileCollection
@@ -309,13 +320,13 @@ abstract class UniffiBindgen : DefaultTask() {
         val out = outputDir.get().asFile
         out.deleteRecursively()
         val core = coreDir.get().asFile
-        // One build for both, so the dependencies they share are compiled
-        // once (built separately, their features differ and Cargo compiles
-        // the shared ones twice). The tool is then run directly: `cargo run`
-        // would resolve it alone and rebuild them.
+        // One build for the library and the host tools, so the dependencies
+        // they share are compiled once (built separately, their features
+        // differ and Cargo compiles the shared ones twice). The tool is then
+        // run directly: `cargo run` would resolve it alone and rebuild them.
         execOperations.exec {
             workingDir = core
-            commandLine("cargo", "build", "--locked", "-p", "terpoir-ffi", "-p", "uniffi-bindgen")
+            commandLine(HOST_BUILD)
         }
         val library = core.resolve("target/debug/" + System.mapLibraryName("terpoir_ffi"))
         val exe = if (System.getProperty("os.name").startsWith("Windows")) ".exe" else ""
@@ -418,6 +429,330 @@ val copyStrainCatalog by tasks.registering(CopyStrainCatalog::class) {
     catalog.set(data.file("strains-kushy.tsv"))
     licence.set(data.file("LICENSE-kushy.txt"))
     outputDir.set(layout.buildDirectory.dir("generated/catalog/assets"))
+}
+
+// --- Open-source licences -------------------------------------------------
+//
+// The "Open-source licences" screen (docs/design-decisions.md, "Open-source
+// licences") lists every third-party component the app bundles with its
+// licence texts, from assets generated here on every build from the
+// dependency manifests, never fetched and never hand-kept:
+//
+// - notices/core.json (generateCoreNotices): the Rust core's crates, from
+//   Cargo.lock, and what no manifest describes (core/notices.toml,
+//   notices.toml: the strain catalog's data, fonts, the OCR engine), by the
+//   core's own build tool, core/tools/notices.
+// - notices/android.json (generate<Variant>LibraryNotices): the variant's
+//   Android libraries, from their POMs. Apache-2.0 libraries get the
+//   standard text; Google's proprietary ones a pointer to their terms; any
+//   other licence needs its text in notices/ and an entry in
+//   [libraryNoticeTexts], or the build fails.
+
+/** Runs core/tools/notices for the Rust core and the bundled extras. */
+abstract class CoreNotices : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val coreDir: DirectoryProperty
+
+    /** Rust target triples of the app's ABIs. */
+    @get:Input
+    abstract val targets: ListProperty<String>
+
+    /** The extras files, in display order. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val extras: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val execOperations: ExecOperations
+
+    @TaskAction
+    fun generate() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.resolve("notices").mkdirs()
+        val core = coreDir.get().asFile
+        execOperations.exec {
+            workingDir = core
+            commandLine(UniffiBindgen.HOST_BUILD)
+        }
+        val exe = if (System.getProperty("os.name").startsWith("Windows")) ".exe" else ""
+        execOperations.exec {
+            workingDir = core
+            commandLine(
+                listOf(core.resolve("target/debug/terpoir-notices$exe").absolutePath) +
+                    targets.get().flatMap { listOf("--target", it) } +
+                    extras.files.flatMap { listOf("--extra", it.absolutePath) } +
+                    listOf("--out", out.resolve("notices/core.json").absolutePath),
+            )
+        }
+    }
+}
+
+/**
+ * A library whose licence text isn't the standard Apache-2.0 one: [files]
+ * in notices/ hold its notices; [license] replaces what its POM says (for
+ * a choice of licences, or a POM that says nothing). With [version] set,
+ * the texts are that version's and the build fails on any other, so a
+ * dependency update can't ship stale notices.
+ */
+data class LibraryNoticeText(val files: List<String>, val license: String? = null, val version: String? = null)
+
+/** One library's licence, as its POM (or its parent's) states it. */
+data class PomLicence(val name: String, val url: String)
+
+/** Builds notices/android.json from the variant's libraries and their POMs. */
+abstract class LibraryNotices : DefaultTask() {
+    /** `group:module:version` of every library in the variant, sorted. */
+    @get:Input
+    abstract val libraries: ListProperty<String>
+
+    /** The libraries' POMs and their parents'. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val poms: ConfigurableFileCollection
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val apacheText: RegularFileProperty
+
+    /** The app's notices/ directory, with the texts [overrides] name. */
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val textsDir: DirectoryProperty
+
+    /** `group:module` to [LibraryNoticeText] fields: files (comma-separated), licence, version. */
+    @get:Input
+    abstract val overrides: MapProperty<String, List<String>>
+
+    /** `group:module` of libraries listed in notices.toml instead. */
+    @get:Input
+    abstract val skipped: SetProperty<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    companion object {
+        const val SECTION = "Android libraries"
+
+        /** Google's licences for its proprietary libraries, by the name POMs use. */
+        val PROPRIETARY = setOf(
+            "Android Software Development Kit License",
+            "ML Kit Terms of Service",
+            "Play Core Software Development Kit Terms of Service",
+        )
+
+        /** The SPDX identifier of a POM licence, or null if unknown. */
+        fun spdx(licence: PomLicence): String? {
+            val name = licence.name.lowercase()
+            val url = licence.url.lowercase().removeSuffix("/").removeSuffix(".txt").removeSuffix(".html").removeSuffix(".php")
+            return when {
+                licence.name in PROPRIETARY -> licence.name
+                "apache" in name || url.endsWith("apache.org/licenses/license-2.0") -> "Apache-2.0"
+                name == "bsd-3-clause" || url.endsWith("licenses/bsd-3-clause") -> "BSD-3-Clause"
+                name == "bsd-2-clause" || url.endsWith("licenses/bsd-2-clause") -> "BSD-2-Clause"
+                name == "mit" || name == "the mit license" || url.endsWith("licenses/mit") -> "MIT"
+                name == "lgpl-2.1-or-later" -> "LGPL-2.1-or-later"
+                else -> null
+            }
+        }
+
+        /** Child elements of [parent] named [tag]. */
+        fun children(parent: org.w3c.dom.Element, tag: String): List<org.w3c.dom.Element> {
+            val nodes = parent.childNodes
+            return (0 until nodes.length).map { nodes.item(it) }
+                .filterIsInstance<org.w3c.dom.Element>()
+                .filter { it.tagName == tag }
+        }
+
+        fun child(parent: org.w3c.dom.Element, tag: String): String =
+            children(parent, tag).firstOrNull()?.textContent?.trim().orEmpty()
+
+        /** A POM's own coordinates, its parent's, its name, URL and licences. */
+        fun readPom(file: File): Map<String, Any> {
+            val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            // POMs are data: no DTDs, no external entities.
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            factory.isExpandEntityReferences = false
+            val project = factory.newDocumentBuilder().parse(file).documentElement
+            val parent = children(project, "parent").firstOrNull()
+            val parentId = parent?.let { "${child(it, "groupId")}:${child(it, "artifactId")}:${child(it, "version")}" }
+            val group = child(project, "groupId").ifEmpty { parent?.let { child(it, "groupId") }.orEmpty() }
+            val version = child(project, "version").ifEmpty { parent?.let { child(it, "version") }.orEmpty() }
+            val licences = children(project, "licenses").flatMap { children(it, "license") }
+                .map { PomLicence(child(it, "name"), child(it, "url")) }
+            return mapOf(
+                "id" to "$group:${child(project, "artifactId")}:$version",
+                "parent" to parentId.orEmpty(),
+                "name" to child(project, "name"),
+                "url" to child(project, "url"),
+                "licences" to licences,
+                "packaging" to child(project, "packaging"),
+            )
+        }
+
+        /** The parents' coordinates named by these POMs. */
+        fun parents(files: Iterable<File>): List<String> =
+            files.filter { it.name.endsWith(".pom") }.map { readPom(it)["parent"] as String }.filter { it.isNotEmpty() }.distinct().sorted()
+    }
+
+    @TaskAction
+    fun generate() {
+        val pomsById = poms.files.filter { it.name.endsWith(".pom") }.map(::readPom).associateBy { it["id"] as String }
+        val apache = apacheText.get().asFile.readText()
+        val texts = mutableListOf<String>()
+        val components = mutableListOf<Map<String, Any>>()
+        val problems = mutableListOf<String>()
+        fun textIndex(text: String): Int {
+            val normal = text.lines().joinToString("\n") { it.trimEnd() }.trim('\n')
+            val at = texts.indexOf(normal)
+            return if (at >= 0) at else texts.size.also { texts += normal }
+        }
+        for (coordinates in libraries.get()) {
+            val (group, module, version) = coordinates.split(":")
+            val key = "$group:$module"
+            if (key in skipped.get()) continue
+            val pom = pomsById[coordinates]
+            if (pom == null) {
+                problems += "$coordinates: no POM"
+                continue
+            }
+            // A BOM or other POM-only module ships nothing.
+            if (pom["packaging"] == "pom") continue
+            // The licences, from the POM or the nearest parent that names one.
+            var licences = pom["licences"] as List<*>
+            var parent = pom["parent"] as String
+            while (licences.isEmpty() && parent.isNotEmpty()) {
+                val up = pomsById[parent] ?: break
+                licences = up["licences"] as List<*>
+                parent = up["parent"] as String
+            }
+            val override = overrides.get()[key]
+            val ids = licences.map { it as PomLicence }.map { licence ->
+                spdx(licence) ?: run {
+                    problems += "$coordinates: unknown licence \"${licence.name}\" (${licence.url})"
+                    licence.name
+                }
+            }.distinct()
+            val own = mutableListOf<String>()
+            if (override != null) {
+                val (files, licence, pinned) = override
+                if (pinned.isNotEmpty() && pinned != version) {
+                    problems += "$coordinates: its notice in notices/ is from version $pinned; update the text and libraryNoticeTexts"
+                }
+                own += files.split(",").map { textsDir.get().asFile.resolve(it).readText() }
+                components += component(pom, module, key, version, licence.ifEmpty { ids.joinToString(" AND ") }, own.map(::textIndex))
+                continue
+            }
+            if (ids.isEmpty()) problems += "$coordinates: its POM names no licence"
+            for (id in ids) {
+                when (id) {
+                    "Apache-2.0" -> own += apache
+                    in PROPRIETARY -> {
+                        val url = licences.map { it as PomLicence }.first { it.name == id }.url
+                        own += "$id\n\n$url\n\nProprietary: Google distributes this library under these terms."
+                    }
+                    else -> problems += "$coordinates: $id needs its licence text in notices/ and an entry in libraryNoticeTexts"
+                }
+            }
+            components += component(pom, module, key, version, ids.joinToString(" AND "), own.map(::textIndex))
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException("Open-source licences:\n" + problems.joinToString("\n"))
+        }
+        val sorted = components.sortedWith(compareBy({ (it["name"] as String).lowercase() }, { it["note"] as String }))
+        val json = groovy.json.JsonOutput.toJson(mapOf("format" to 1, "components" to sorted, "texts" to texts))
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.resolve("notices").mkdirs()
+        out.resolve("notices/android.json").writeText(json + "\n")
+    }
+
+    private fun component(pom: Map<String, Any>, module: String, key: String, version: String, license: String, texts: List<Int>): Map<String, Any> =
+        linkedMapOf(
+            "section" to SECTION,
+            "name" to (pom["name"] as String).ifEmpty { module },
+            "version" to version,
+            "license" to license,
+            "url" to pom["url"] as String,
+            "note" to key,
+            "texts" to texts,
+        )
+}
+
+/**
+ * Libraries whose notices aren't the standard Apache-2.0 text, with the
+ * texts in notices/ (where each one's source is noted).
+ */
+val libraryNoticeTexts = mapOf(
+    // BSD-2-Clause, with the notices of the code MapLibre Native bundles.
+    "org.maplibre.gl:android-sdk-opengl" to LibraryNoticeText(listOf("maplibre-native-android-v13.7.1.md"), version = "13.7.1"),
+    "org.maplibre.gl:maplibre-android-gestures" to LibraryNoticeText(listOf("maplibre-gestures-android-0.0.4.md"), version = "0.0.4"),
+    // CameraX's core includes libyuv (BSD-3-Clause).
+    "androidx.camera:camera-core" to LibraryNoticeText(listOf("../src/main/assets/licenses/Apache-2.0.txt", "libyuv.txt")),
+    // JNA is Apache-2.0 or LGPL-2.1-or-later; the app takes it under Apache-2.0.
+    "net.java.dev.jna:jna" to LibraryNoticeText(listOf("../src/main/assets/licenses/Apache-2.0.txt"), license = "Apache-2.0 OR LGPL-2.1-or-later"),
+)
+
+val generateCoreNotices by tasks.registering(CoreNotices::class) {
+    description = "Lists the Rust core's crates and the app's other bundled components with their licences."
+    // The core's manifests and crates (not buildRustCore's, which would
+    // make this wait for the Android build), the tool, and the texts the
+    // extras name.
+    sources.from(
+        rustCoreDir.files("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"),
+        rustCoreDir.dir("crates"),
+        rustCoreDir.dir("tools"),
+        layout.projectDirectory.dir("src/main/assets/licenses"),
+    )
+    coreDir.set(rustCoreDir)
+    val triples = mapOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")
+    targets.set(android.defaultConfig.ndk.abiFilters.sorted().map { triples[it] ?: error("No Rust target for ABI $it") })
+    extras.from(rustCoreDir.file("notices.toml"), layout.projectDirectory.file("notices.toml"))
+    outputDir.set(layout.buildDirectory.dir("generated/notices/core"))
+}
+
+/**
+ * The POMs of every variant's libraries ([noticePomLevels] = 0) and of their
+ * parents, grandparents... (1, 2, 3), where licences are often declared.
+ * Resolved only when a notices task runs, through the same repositories
+ * and verification-metadata.xml as every other dependency; Gradle fetched
+ * them all to resolve the libraries in the first place.
+ */
+val noticeClasspaths = mutableListOf<String>()
+val noticePomLevels: List<Configuration> = run {
+    val handler = dependencies
+    val levels = mutableListOf<Configuration>()
+    for (level in 0..3) {
+        val previous = levels.lastOrNull()
+        levels += configurations.create("noticePoms$level") {
+            isCanBeConsumed = false
+            isCanBeResolved = true
+            isTransitive = false
+            description = "POMs for the open-source licences screen (level $level)."
+            dependencies.addAllLater(
+                provider {
+                    val ids = if (previous == null) {
+                        noticeClasspaths.flatMap { name ->
+                            configurations.getByName(name).incoming.resolutionResult.allComponents
+                                .mapNotNull { it.id as? ModuleComponentIdentifier }
+                                .map { "${it.group}:${it.module}:${it.version}" }
+                        }.distinct().sorted()
+                    } else {
+                        LibraryNotices.parents(previous.incoming.files)
+                    }
+                    ids.map { handler.create("$it@pom") }
+                },
+            )
+        }
+    }
+    levels
 }
 
 /**
@@ -599,6 +934,27 @@ androidComponents {
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateCoreBindings, UniffiBindgen::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(copyPrivacyPolicy, CopyPrivacyPolicy::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(copyStrainCatalog, CopyStrainCatalog::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(generateCoreNotices, CoreNotices::outputDir)
+        noticeClasspaths += "${variant.name}RuntimeClasspath"
+        val runtime = variant.runtimeConfiguration
+        val libraryNotices = tasks.register<LibraryNotices>("generate${variant.name.replaceFirstChar { it.uppercase() }}LibraryNotices") {
+            description = "Lists the ${variant.name} build's Android libraries with their licences."
+            libraries.set(
+                provider {
+                    runtime.incoming.resolutionResult.allComponents
+                        .mapNotNull { it.id as? ModuleComponentIdentifier }
+                        .map { "${it.group}:${it.module}:${it.version}" }
+                        .sorted()
+                },
+            )
+            poms.from(noticePomLevels)
+            apacheText.set(layout.projectDirectory.file("src/main/assets/licenses/Apache-2.0.txt"))
+            textsDir.set(layout.projectDirectory.dir("notices"))
+            overrides.set(libraryNoticeTexts.mapValues { (_, t) -> listOf(t.files.joinToString(","), t.license.orEmpty(), t.version.orEmpty()) })
+            skipped.set(setOf("cz.adaptech.tesseract4android:tesseract4android"))
+            outputDir.set(layout.buildDirectory.dir("generated/notices/${variant.name}"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(libraryNotices, LibraryNotices::outputDir)
         // The Play manifest's Google Maps key: this build type's own key.
         if (variant.flavorName == "play") {
             variant.manifestPlaceholders.put("googleMapsKey", googleMapsKeys[variant.buildType].orEmpty())

@@ -1072,6 +1072,9 @@
     <string name="settings_phone">This phone</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Terpoir %1$s</string>
+    <string name="licences_title">Open-source licences</string>
+    <string name="licences_intro">Terpoir is free software, under the GNU General Public License, version 3 or later. It is built with these components from other projects, each under its own licence. Tap one to read its licence.</string>
+    <string name="licences_licence">Licence: %1$s</string>
     <string name="theme_title">Theme</string>
     <string name="theme_intro">On this phone only.</string>
     <string name="theme_preview">Preview of the theme</string>
