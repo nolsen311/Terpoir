@@ -117,7 +117,7 @@ struct SessionsList: View {
         ).sorted { $0.unixMs > $1.unixMs }
         List {
             if timeline.isEmpty {
-                Text("Nothing yet. Tap + to log a session or write a note.").foregroundStyle(.secondary)
+                Text("Nothing yet. Tap + to log an entry.").foregroundStyle(.secondary)
             }
             ForEach(timeline) { item in
                 switch item {
@@ -138,10 +138,9 @@ struct SessionsList: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { LockButton(onLock: onLock) }
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("New session") { editing = EditTarget(id: nil) }
-                    Button("New note") { editing = EditTarget(id: nil, note: true) }
-                } label: {
+                // One add button (docs/design-decisions.md): a new entry,
+                // which holds its notes.
+                Button { editing = EditTarget(id: nil) } label: {
                     Image(systemName: "plus")
                 }
                 .accessibilityLabel("New entry")

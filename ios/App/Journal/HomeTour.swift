@@ -29,8 +29,8 @@ let homeTabCount = 3
 let tourSteps = [
     TourStep(
         target: .newEntry,
-        title: "Log a session, or jot a note",
-        body: "Tap + after you try something: what you had, how much, and how it felt. Notes are here too, with tags suggested from your words."
+        title: "Log an entry",
+        body: "Tap + after you try something: what you had, how much, and how it felt, or just a note. Everything is optional."
     ),
     TourStep(
         target: .tab(1),
