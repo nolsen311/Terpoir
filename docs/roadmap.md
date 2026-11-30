@@ -684,9 +684,11 @@ logged decision.
       the + opens a new entry; its Notes section lists the entry's notes and
       adds one, saving a new entry first; "From what you said" offers the
       product and the core effects its notes name, with Add and No.)
-- [ ] P2. On-device voice notes (Speech, on-device recognition only): the
+- [x] P2. On-device voice notes (Speech, on-device recognition only): the
       editor's mic button, the first-use card, "New notes start with
-      voice".
+      voice". (2026-11-30: `requiresOnDeviceRecognition`, and no voice
+      where the phone has no on-device recognizer; audio stays in memory.
+      The Privacy Center's "Voice" card holds the default.)
 - [ ] P3. Strains: a new parent by name, the offline strain catalog's
       suggestions, and "Look up on the web" with its toggle.
       (2026-11-30, in progress: the catalog bundled from the core's data and
