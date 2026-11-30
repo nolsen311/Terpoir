@@ -108,7 +108,8 @@ fun HomeTour(spots: TourSpots, onDone: () -> Unit, onSample: () -> Unit) {
     ) {
         val density = LocalDensity.current
         val pad = with(density) { 8.dp.toPx() }
-        val cutout = hole?.let { RoundRect(it.inflate(pad), CornerRadius(with(density) { 20.dp.toPx() })) }
+        val box = hole?.inflate(pad)
+        val cutout = box?.let { RoundRect(it, CornerRadius(with(density) { 20.dp.toPx() })) }
         Canvas(Modifier.fillMaxSize()) {
             val dim = Path().apply {
                 fillType = PathFillType.EvenOdd
@@ -122,10 +123,10 @@ fun HomeTour(spots: TourSpots, onDone: () -> Unit, onSample: () -> Unit) {
         }
         val heightPx = with(density) { maxHeight.toPx() }
         val placement = when {
-            cutout == null -> Modifier.align(Alignment.Center)
-            bubbleAbove(cutout.center.y, heightPx) ->
-                Modifier.align(Alignment.BottomCenter).padding(bottom = with(density) { (heightPx - cutout.top).toDp() } + 12.dp)
-            else -> Modifier.align(Alignment.TopCenter).padding(top = with(density) { cutout.bottom.toDp() } + 12.dp)
+            box == null -> Modifier.align(Alignment.Center)
+            bubbleAbove(box.center.y, heightPx) ->
+                Modifier.align(Alignment.BottomCenter).padding(bottom = with(density) { (heightPx - box.top).toDp() } + 12.dp)
+            else -> Modifier.align(Alignment.TopCenter).padding(top = with(density) { box.bottom.toDp() } + 12.dp)
         }
         TourBubble(
             step = step,
