@@ -125,6 +125,25 @@ final class JournalRepository: ObservableObject {
         return try journal.saveStrain(id: id, strain: data, nowMs: now)
     }
 
+    /// The saved "Look up on the web" sites, by name.
+    func lookupSites() -> [LookupSiteData] { (try? journal.lookupSites()) ?? [] }
+
+    func saveLookupSite(name: String, template: String) throws {
+        defer { revision += 1 }
+        _ = try journal.saveLookupSite(id: nil, name: name, template: template, nowMs: now)
+    }
+
+    func deleteLookupSite(_ id: String) throws {
+        defer { revision += 1 }
+        try journal.deleteLookupSite(id: id, nowMs: now)
+    }
+
+    /// "Look up on the web"'s off-action: every saved site, on every device.
+    func forgetLookupSites() throws {
+        defer { revision += 1 }
+        try journal.forgetLookupSites(nowMs: now)
+    }
+
     /// For each of `names`, the journal's strain by that name, or "" where
     /// there's none. Nothing is created.
     func existingStrainIds(named names: [String]) -> [String] {
