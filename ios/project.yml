@@ -20,6 +20,13 @@ options:
 packages:
   TerpoirCore:
     path: TerpoirCore
+  # The online map's renderer (docs/design-decisions.md, "Map picker"):
+  # MapLibre Native, BSD-2-Clause, no telemetry. Pinned to the commit of
+  # the distribution's 7.0.0 tag, whose manifest pins the framework's
+  # SHA-256.
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    revision: c2e6e6bd24efa037a8ab13463d8ad047b929eb9f
 
 settings:
   base:
@@ -46,6 +53,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: TerpoirCore
+      - package: MapLibre
     info:
       path: App/Info.plist
       properties:
