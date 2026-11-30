@@ -666,11 +666,41 @@ rejects it under guideline 5.1.1(ix), Android-only stays acceptable
       iPhone check yet: the maintainer tests on an iPad mini, so the
       first iPhone runs come from external testers.)
 
-### Later on iOS (order set after the MVP)
-Spots and location (Core Location; region monitoring rotates the nearest
-~20 spots), scanning (Vision), on-device voice (Speech), sync folders
-(Files), address search, widgets and controls, Spotlight and Siri toggles,
-alternate icons.
+### I5. Feature parity with Android (maintainer, 2026-11-30)
+One pull request each, in this order, after the release that follows the
+home tours. Each brings an Android feature over as its decision records
+it, through the core, with its Privacy Center pair where it has one, and
+ticks the matching I3 item where it finishes one. Exceptions need a
+logged decision.
+- [ ] P1. Notes on a session and the one add button: a single + opening
+      the session editor, its Notes icon, and "From what you said"
+      suggestions (`products_in_text`, tags) for typed notes.
+- [ ] P2. On-device voice notes (Speech, on-device recognition only): the
+      editor's mic button, the first-use card, "New notes start with
+      voice".
+- [ ] P3. Strains: a new parent by name, the offline strain catalog's
+      suggestions, and "Look up on the web" with its toggle.
+- [ ] P4. Insights and shop insights, with Android's thresholds and the
+      healthcare reminder.
+- [ ] P5. Spots without location: named spots, purpose types, Re-up Spots
+      from purchases, the Spots list on the Products tab.
+- [ ] P6. Location for spots (Core Location, approximate or precise, each
+      a pair): "You're near" and logging a session at a spot.
+- [ ] P7. The map picker and address search, each opt-in with its card.
+- [ ] P8. Follow-up check-ins (local notifications, discreet text).
+- [ ] P9. Region alerts and purchase prompts (region monitoring rotating
+      the nearest ~20 spots).
+- [ ] P10. Scanning labels and codes (Vision and VisionKit, on the phone).
+- [ ] P11. Scanning receipts: the full review, several products at once;
+      Label or Receipt in New product, and the Products tour.
+- [ ] P12. Sync through a folder (Files, a security-scoped bookmark),
+      writing only when something changed.
+- [ ] P13. Share cards and problem reports.
+- [ ] P14. Quick capture: widget, Control Center and lock-screen controls,
+      App Shortcuts, and write-only capture while locked.
+- [ ] P15. The rest of the Privacy Center: presets and YOLO Mode,
+      Spotlight, alternate icons, screen capture protections.
+- [ ] P16. Store screenshots from the real screens (closes I3).
 
 ## Phase 5: Stretch
 
