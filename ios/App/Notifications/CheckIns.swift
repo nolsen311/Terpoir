@@ -90,7 +90,13 @@ final class CheckIns: NSObject, ObservableObject, UNUserNotificationCenterDelega
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        guard response.notification.request.identifier == Self.requestId else { return }
+        // The app's one notification delegate: spot alerts and purchase
+        // reminders go to the spot watcher.
+        let id = response.notification.request.identifier
+        guard id == Self.requestId else {
+            await MainActor.run { SpotWatch.shared.tapped(id) }
+            return
+        }
         await MainActor.run { tapped() }
     }
 

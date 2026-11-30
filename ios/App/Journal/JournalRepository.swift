@@ -240,6 +240,17 @@ final class JournalRepository: ObservableObject {
         (try? journal.spotsNear(latE7: fix.latE7, lonE7: fix.lonE7, accuracyM: fix.accuracyM)) ?? []
     }
 
+    /// Spots with coordinates, for "Notify me" (`Journal::spot_alerts`).
+    func spotAlerts() -> [SpotAlert] {
+        (try? journal.spotAlerts()) ?? []
+    }
+
+    /// Re-up Spots opted in to purchase reminders, where they are only
+    /// (`Journal::purchase_prompt_fences`).
+    func purchasePromptFences() -> [PromptFence] {
+        (try? journal.purchasePromptFences()) ?? []
+    }
+
     @discardableResult
     func saveSpot(id: String?, _ data: SpotData) throws -> String {
         defer { revision += 1 }

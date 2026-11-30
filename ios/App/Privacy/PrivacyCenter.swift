@@ -96,6 +96,9 @@ final class TerpoirAppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = CheckIns.shared
+        // Region events can start the app in the background; the watcher's
+        // location manager has to exist to receive them.
+        _ = SpotWatch.shared
         return true
     }
 
@@ -180,6 +183,12 @@ struct PrivacyCenterView: View {
             }
             ToggleCard(toggle: AddressSearch.toggle, isOn: isOn(AddressSearch.toggle)) { on in
                 set(AddressSearch.toggle, on)
+            }
+            ToggleCard(toggle: SpotWatch.notifyToggle, isOn: isOn(SpotWatch.notifyToggle)) { on in
+                set(SpotWatch.notifyToggle, on)
+            }
+            ToggleCard(toggle: SpotWatch.promptsToggle, isOn: isOn(SpotWatch.promptsToggle)) { on in
+                set(SpotWatch.promptsToggle, on)
             }
             ToggleCard(toggle: CheckIns.toggle, isOn: isOn(CheckIns.toggle), header: "Notifications") { on in
                 set(CheckIns.toggle, on)

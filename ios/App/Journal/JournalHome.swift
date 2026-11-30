@@ -25,6 +25,9 @@ struct JournalHome: View {
     @State private var sample = false
     @ObservedObject private var checkIns = CheckIns.shared
     @AppStorage(FolderSync.key) private var folderSyncOn = false
+    @ObservedObject private var spotWatch = SpotWatch.shared
+    @AppStorage(SpotWatch.notifyKey) private var notifyOn = false
+    @AppStorage(SpotWatch.promptsKey) private var promptsOn = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -67,6 +70,23 @@ struct JournalHome: View {
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
             try? repo.syncThroughFolder(FolderSync.shared, masterWrappedByRecovery: masterWrappedByRecovery)
+        }
+        // "Notify me" and purchase reminders: what iOS watches is replaced on
+        // unlock and after edits, the nearest first when a fix is allowed.
+        .task(id: notifyOn || promptsOn ? repo.revision : -1) {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            var fix: CurrentLocation.Fix?
+            if spotWatch.canWatch { fix = try? await CurrentLocation().get(precise: false) }
+            spotWatch.refresh(repo: repo, near: fix)
+        }
+        // A purchase reminder, or "Log a purchase" at a Re-up Spot: purchases
+        // are logged on a product, in Products.
+        .onChange(of: spotWatch.openPurchases) { _, open in
+            if open {
+                tab = 1
+                spotWatch.openPurchases = false
+            }
         }
     }
 
@@ -119,9 +139,12 @@ struct SessionsList: View {
     @State private var needsLocation = false
     @State private var dismissedSpots: Set<String> = []
     @State private var location = CurrentLocation()
+    @ObservedObject private var spotWatch = SpotWatch.shared
 
     var body: some View {
         let _ = repo.revision
+        // A tapped "Did you hit a spot?" shows the nearby spot as "Show nearby" does.
+        let showNear = showNearby || spotWatch.alertTapped
         let names = CatalogNames(repo)
         let products = Dictionary(uniqueKeysWithValues: repo.products().map { ($0.id, $0.data) })
         // One timeline, as on Android: sessions and standalone notes, newest first.
@@ -136,10 +159,17 @@ struct SessionsList: View {
                     Button("Allow location") { Task { await checkNearby(ask: true) } }
                 }
             }
-            if showNearby, let near, !dismissedSpots.contains(near.id) {
+            if showNear, let near, !dismissedSpots.contains(near.id) {
                 HStack {
                     Text("You're near \(near.name)").font(.headline)
                     Spacer()
+                    if near.reUp {
+                        Button { spotWatch.openPurchases = true } label: {
+                            Label("Purchase", systemImage: "bag")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Log a purchase")
+                    }
                     Button { editing = EditTarget(id: nil, spot: near.id) } label: {
                         Label("Session", systemImage: "square.and.pencil")
                     }
@@ -168,7 +198,7 @@ struct SessionsList: View {
             }
         }
         .navigationTitle("Sessions")
-        .task(id: showNearby) { if showNearby { await checkNearby(ask: false) } }
+        .task(id: showNear) { if showNear { await checkNearby(ask: false) } }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { LockButton(onLock: onLock) }
             if insightsOn {
