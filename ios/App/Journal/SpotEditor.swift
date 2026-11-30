@@ -8,7 +8,8 @@ import TerpoirCore
 /// Spots, as on Android (docs/design-decisions.md, "Spots: purpose types,
 /// never relationships"): a name the user picks ("Spot N" by default, never
 /// looked up from a location) and what it's for. A location is optional:
-/// approximate, or precise only when asked, from one fix taken then. Fields
+/// approximate, or precise only when asked, from one fix taken then, or
+/// from a place found with the opt-in "Address search". Fields
 /// this editor doesn't show yet (alerts, phones and licences from receipts)
 /// are saved as they were.
 let spotPurposes = ["blaze", "munch", "re_up", "chill"]
@@ -41,6 +42,8 @@ struct SpotEditor: View {
     @State private var locating = false
     @State private var locationProblem: String?
     @State private var location: CurrentLocation?
+    @State private var searchingPlace = false
+    @State private var askSearch = false
 
     var body: some View {
         let custom = repo.tags(category: spotPurposeCategory)
@@ -86,6 +89,11 @@ struct SpotEditor: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(locating)
+                Button {
+                    if AddressSearch.isOn { searchingPlace = true } else { askSearch = true }
+                } label: { Label("Search for an address or a business", systemImage: "magnifyingglass") }
+                    .buttonStyle(.borderless)
+                    .disabled(locating)
                 if locating { Text("Finding your location…").font(.footnote) }
                 if let locationProblem { Text(locationProblem).font(.footnote).foregroundStyle(.red) }
             } header: {
@@ -115,6 +123,25 @@ struct SpotEditor: View {
             }
         } message: {
             Text("Its key is destroyed, so it can't be recovered. Sessions and purchases there stay.")
+        }
+        .sheet(isPresented: $searchingPlace) {
+            NavigationStack {
+                PlaceSearchView { place in
+                    fix = CurrentLocation.Fix(latE7: place.latE7, lonE7: place.lonE7, accuracyM: place.accuracyM)
+                    locationProblem = nil
+                    // A picked place may name the spot, never over a name the user chose.
+                    if isDefaultSpotName(name) { name = place.name }
+                }
+            }
+        }
+        .alert(AddressSearch.toggle.title, isPresented: $askSearch) {
+            Button("Turn on and search") {
+                PrivacySettings().set(AddressSearch.toggle, on: true)
+                searchingPlace = true
+            }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text([AddressSearch.toggle.does, AddressSearch.toggle.leaves, AddressSearch.toggle.who].joined(separator: "\n\n"))
         }
         .onAppear(perform: load)
     }
