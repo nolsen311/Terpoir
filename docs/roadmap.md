@@ -727,6 +727,9 @@ logged decision.
       check-in after unlock.)
 - [ ] P9. Region alerts and purchase prompts (region monitoring rotating
       the nearest ~20 spots).
+      (2026-11-30, in progress: "Notify me at my spots" and "Purchase
+      reminders", discreet, with the nearest 20 regions replaced at each
+      unlock and edit. Left: the Named and Rich alert tiers.)
 - [ ] P10. Scanning labels and codes (Vision and VisionKit, on the phone).
 - [ ] P11. Scanning receipts: the full review, several products at once;
       Label or Receipt in New product, and the Products tour.

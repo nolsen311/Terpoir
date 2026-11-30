@@ -198,6 +198,13 @@ A mobile app for cannabis consumers to journal experiences with strains, product
   - **The prompt:** "Quick log?" / "Tap to scan the receipt.", the same at every tier and public on the lock screen. Tapping it opens receipt scan after unlock.
   - **Off with the journal locked:** turning the toggle off removes every fence at once; "Notify me" fences return at the next unlock.
   - **"Show me" alternative:** at a Re-up Spot, the nearby banner also offers "Log a purchase".
+- **iOS implementation (2026-11-30, roadmap I5 P9; also covers "Notify me"):**
+  - **Region monitoring, 20 at most:** iOS watches at most 20 regions for an app, so "Notify me" ("s0"…) and purchase-reminder ("p0"…) regions share them. They are replaced whenever the journal opens and a couple of seconds after edits: the nearest 20 to one approximate fix, or, without a fix, reminders first, then the core's order. Coordinates are readable only with the journal open, so there's no rotation in the background; moving far away picks up a new nearest set at the next unlock. Radius as the spot's, at least 100 m. IDs are opaque.
+  - **"Notify me at my spots" (Location, off):** entering schedules "Did you hit a spot?" / "Tap to log a session." 3 minutes later and leaving first cancels it, which stands in for Android's dwell. At most one every 4 hours, whichever spot: only the end of the quiet period is kept (and the one before it, so a cancelled alert gives its quiet period back). Tapping it shows the nearby spot after unlock, as "Show nearby saved spots" does. Off stops its regions, cancels a waiting alert, clears a showing one and forgets the quiet period.
+  - **"Purchase reminders" (Location, off):** the spot editor offers "Remind me to log purchases here" on a Re-up Spot with a location. Entering keeps only the region's opaque ID and the time, in the app's defaults, until leaving; leaving after 3 minutes posts "Quick log?" / "Tap to log the purchase.", once a day per region (today's opaque IDs only). Until iOS scans receipts (P10, P11), tapping it opens Products, where purchases are logged on a product. Off stops its regions and forgets arrival times and today's list.
+  - **Permissions:** turning either on asks for location while open, then "Always", then notifications. Without "Always" nothing is registered. The plist's "Always" text says it's only for these two features.
+  - **The "You're near" banner** offers "Purchase" at a Re-up Spot (Android's "Log a purchase"), which opens Products.
+  - **Not yet on iOS:** the Named and Rich alert tiers and their notification cache; alerts stay discreet until they come.
 
 ## Notifications
 - Local notifications only; nothing via APNs or FCM.

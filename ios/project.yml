@@ -73,6 +73,9 @@ targets:
         NSLocationWhenInUseUsageDescription: Terpoir uses your location only when you ask, to save where a spot is or to show a saved spot you're near. It stays on your iPhone, encrypted in your journal.
         NSLocationTemporaryUsageDescriptionDictionary:
           PreciseSpot: You asked for a precise location for this spot.
+        # "Notify me at my spots" and "Purchase reminders" (opt-in): iOS
+        # watches up to 20 saved places so it can tell Terpoir when you stop.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Only if you turn on "Notify me at my spots" or "Purchase reminders", iOS watches up to 20 of your saved spots so Terpoir can ask "Did you hit a spot?" or "Quick log?" when you stop there. Your location stays on your iPhone.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.terpoir

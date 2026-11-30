@@ -44,6 +44,8 @@ struct SpotEditor: View {
     @State private var location: CurrentLocation?
     @State private var searchingPlace = false
     @State private var askSearch = false
+    @State private var promptsHere = false
+    @AppStorage(SpotWatch.promptsKey) private var promptsOn = false
 
     var body: some View {
         let custom = repo.tags(category: spotPurposeCategory)
@@ -101,6 +103,14 @@ struct SpotEditor: View {
             } footer: {
                 Text("Taken once, now, and kept only in your encrypted journal. Approximate is enough to know when you're near.")
             }
+            // Purchase reminders: only on a Re-up Spot with a location.
+            if promptsOn, fix != nil, purposes.contains(.builtin(slug: "re_up")) {
+                Section {
+                    Toggle("Remind me to log purchases here", isOn: $promptsHere)
+                } footer: {
+                    Text("When you leave after a few minutes here, Terpoir asks \"Quick log?\", never naming the shop.")
+                }
+            }
             if let error {
                 Text(error).foregroundStyle(.red)
             }
@@ -153,6 +163,7 @@ struct SpotEditor: View {
             kept = spot
             name = spot.name
             purposes = spot.purposes
+            promptsHere = spot.purchasePrompts
             if let lat = spot.latE7, let lon = spot.lonE7 {
                 fix = CurrentLocation.Fix(latE7: lat, lonE7: lon, accuracyM: spot.accuracyM ?? 0)
             }
@@ -199,6 +210,12 @@ struct SpotEditor: View {
         spot.latE7 = fix?.latE7
         spot.lonE7 = fix?.lonE7
         spot.accuracyM = fix?.accuracyM
+        // Kept as it was while reminders are off; needs a location and Re-up.
+        if promptsOn {
+            spot.purchasePrompts = promptsHere && fix != nil && purposes.contains(.builtin(slug: "re_up"))
+        } else if fix == nil {
+            spot.purchasePrompts = false
+        }
         do {
             try repo.saveSpot(id: id, spot)
             dismiss()
