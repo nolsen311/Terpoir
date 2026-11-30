@@ -323,6 +323,86 @@ pub fn suggest(text: &str, custom: &[CustomTag]) -> Vec<Suggestion> {
         .collect()
 }
 
+/// A name that a text mentions (`mentions`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Mention {
+    /// Which name, as an index into the names given.
+    pub index: usize,
+    /// Start of the mention, in UTF-16 code units.
+    pub start: usize,
+    /// End of the mention (exclusive), in UTF-16 code units.
+    pub end: usize,
+}
+
+/// Whether `name` (a product, strain or brand name) matches the words at
+/// `at`: every word in order, with the last allowed one of `ENDINGS`
+/// either way, so a spoken "Doozie" finds "Doozies" and "gummies" finds
+/// "Gummy".
+fn name_matches(text: &[Word], at: usize, name: &[String]) -> bool {
+    let Some(last) = name.len().checked_sub(1) else {
+        return false;
+    };
+    name.iter().enumerate().all(|(i, n)| {
+        let Some(w) = text.get(at + i) else {
+            return false;
+        };
+        if i == last {
+            w.text == *n
+                || ENDINGS.iter().any(|e| {
+                    !e.is_empty()
+                        && (w.text.strip_suffix(e) == Some(n.as_str())
+                            || n.strip_suffix(e) == Some(w.text.as_str()))
+                })
+                || (n.ends_with('y') && w.text == format!("{}ies", &n[..n.len() - 1]))
+                || (w.text.ends_with('y') && *n == format!("{}ies", &w.text[..w.text.len() - 1]))
+        } else {
+            w.text == *n
+        }
+    })
+}
+
+/// Which of `names` the text mentions, as whole words in order (case
+/// aside, the last word singular or plural): one mention per name, at its
+/// first, ordered by position. Where two overlap the longer name wins, so
+/// "Blue Dream" doesn't also find "Dream". Names under three letters never
+/// count, and a mention right after a negation ("didn't have the Doozies")
+/// is skipped. Used to suggest a voice note's product; nothing is stored.
+#[must_use]
+pub fn mentions(text: &str, names: &[&str]) -> Vec<Mention> {
+    let text_words = words(text);
+    let names: Vec<Vec<String>> = names.iter().map(|n| phrase_words(n)).collect();
+    let mut found: Vec<(usize, usize, usize)> = Vec::new();
+    for (i, name) in names.iter().enumerate() {
+        if name.iter().map(|w| w.chars().count()).sum::<usize>() < 3 {
+            continue;
+        }
+        if let Some(at) = (0..text_words.len())
+            .find(|&at| name_matches(&text_words, at, name) && !negated(&text_words, at))
+        {
+            found.push((at, name.len(), i));
+        }
+    }
+    found.sort_by_key(|&(at, len, _)| (core::cmp::Reverse(len), at));
+    let mut taken = vec![false; text_words.len()];
+    let mut chosen = Vec::new();
+    for (at, len, i) in found {
+        if taken[at..at + len].iter().any(|t| *t) {
+            continue;
+        }
+        taken[at..at + len].iter_mut().for_each(|t| *t = true);
+        chosen.push((at, len, i));
+    }
+    chosen.sort_by_key(|&(at, _, i)| (at, i));
+    chosen
+        .into_iter()
+        .map(|(at, len, index)| Mention {
+            index,
+            start: text_words[at].start,
+            end: text_words[at + len - 1].end,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -428,5 +508,31 @@ mod tests {
         let unique: BTreeSet<_> = all.iter().map(|(t, _, _)| t.clone()).collect();
         assert_eq!(unique.len(), all.len());
         assert!(all.iter().all(|(_, _, p)| !p.is_empty()));
+    }
+
+    #[test]
+    fn mentions_find_names_singular_or_plural() {
+        let names = [
+            "Doozies",
+            "Blue Dream",
+            "Dream",
+            "OG",
+            "Gummy",
+            "Green Crack",
+        ];
+        let text = "Had half a Doozie before bed. Blue dream after, two gummies.";
+        let found = mentions(text, &names);
+        assert_eq!(found.iter().map(|m| m.index).collect::<Vec<_>>(), [0, 1, 4]);
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let span = |m: &Mention| String::from_utf16(&units[m.start..m.end]).unwrap();
+        assert_eq!(span(&found[0]), "Doozie");
+        assert_eq!(span(&found[1]), "Blue dream");
+        assert_eq!(span(&found[2]), "gummies");
+        // Short names never count; a negated mention is skipped.
+        assert!(mentions("og was fine", &["OG"]).is_empty());
+        assert!(mentions("I didn't have the Doozies", &names).is_empty());
+        assert!(mentions("", &names).is_empty());
+        // Whole words only.
+        assert!(mentions("daydreaming", &["Dream"]).is_empty());
     }
 }

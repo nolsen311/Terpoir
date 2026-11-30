@@ -129,6 +129,11 @@ without it.
       skippable at every step, ending with an optional sample session that
       is never saved; "Show me around" in Settings replays it
       (maintainer, 2026-11-30). Android first, then iOS.
+- [ ] One add button (maintainer, 2026-11-30): a single round + on the
+      Journal tab; a mic button in the entry editor whose words become the
+      entry's note, with product and effect suggestions from the core;
+      only + buttons on the Products tab, with Label or Receipt in New
+      product; a first-visit Products tour. Core, then Android, then iOS.
 - [x] R8 log stripping; release builds log nothing.
 
 ## Phase 3: Journaling features

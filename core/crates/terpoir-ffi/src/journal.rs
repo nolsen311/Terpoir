@@ -58,6 +58,18 @@ pub struct TagSuggestion {
     pub end: u32,
 }
 
+/// One of the user's products that a note's words name
+/// (`Journal::products_in_text`).
+#[derive(Clone, PartialEq, Eq, Debug, uniffi::Record)]
+pub struct ProductMention {
+    /// The product's ID.
+    pub id: String,
+    /// Start of the words that named it, in UTF-16 code units.
+    pub start: u32,
+    /// End of those words (exclusive), in UTF-16 code units.
+    pub end: u32,
+}
+
 /// A brand or strain of the journal's that a scanned label names in full
 /// (`Journal::names_on_label`).
 #[derive(Clone, PartialEq, Eq, Debug, uniffi::Record)]
@@ -783,6 +795,79 @@ impl Journal {
                     end: u32::try_from(s.end).unwrap_or(u32::MAX),
                 })
                 .collect())
+        })
+    }
+
+    /// The user's products that a note's text names, for the entry
+    /// editor's "From what you said" suggestions (docs/design-decisions.md,
+    /// "One add button"): by the product's own name, its brand and name,
+    /// or a strain or brand that only one product has (`terpoir_tagging::
+    /// mentions`, singular or plural). Archived products are left out.
+    /// Ordered by position, one per product, at most 3. Matching happens
+    /// on the device; nothing is stored.
+    ///
+    /// # Errors
+    ///
+    /// `Locked` or `Storage`.
+    pub fn products_in_text(&self, text: String) -> Result<Vec<ProductMention>> {
+        self.with(|u| {
+            let mut brands: BTreeMap<RecordId, String> = BTreeMap::new();
+            for id in u.store.ids_of_kind(RecordKind::Brand)? {
+                if let Some(brand) = u.store.get_record::<Brand>(&u.master, &id)? {
+                    brands.insert(id, brand.name);
+                }
+            }
+            let mut strains: BTreeMap<RecordId, String> = BTreeMap::new();
+            for id in u.store.ids_of_kind(RecordKind::Strain)? {
+                if let Some(strain) = u.store.get_record::<Strain>(&u.master, &id)? {
+                    strains.insert(id, strain.name);
+                }
+            }
+            // Each name that points at one product: (name, product).
+            let mut names: Vec<(String, RecordId)> = Vec::new();
+            let mut by_brand: BTreeMap<RecordId, Vec<RecordId>> = BTreeMap::new();
+            let mut by_strain: BTreeMap<RecordId, Vec<RecordId>> = BTreeMap::new();
+            for id in u.store.ids_of_kind(RecordKind::Product)? {
+                let Some(product) = u.store.get_record::<Product>(&u.master, &id)? else {
+                    continue;
+                };
+                if product.archived {
+                    continue;
+                }
+                let brand = product.brand.and_then(|b| brands.get(&b));
+                if !product.name.trim().is_empty() {
+                    if let Some(brand) = brand {
+                        names.push((format!("{brand} {}", product.name), id));
+                    }
+                    names.push((product.name.clone(), id));
+                }
+                if let Some(b) = product.brand {
+                    by_brand.entry(b).or_default().push(id);
+                }
+                for s in &product.strains {
+                    by_strain.entry(*s).or_default().push(id);
+                }
+            }
+            for (map, source) in [(&by_brand, &brands), (&by_strain, &strains)] {
+                for (record, products) in map {
+                    if let ([only], Some(name)) = (products.as_slice(), source.get(record)) {
+                        names.push((name.clone(), *only));
+                    }
+                }
+            }
+            let refs: Vec<&str> = names.iter().map(|(n, _)| n.as_str()).collect();
+            let mut out: Vec<ProductMention> = Vec::new();
+            for m in terpoir_tagging::mentions(&text, &refs) {
+                let id = names[m.index].1.to_hex();
+                if out.len() < 3 && !out.iter().any(|o| o.id == id) {
+                    out.push(ProductMention {
+                        id,
+                        start: u32::try_from(m.start).unwrap_or(u32::MAX),
+                        end: u32::try_from(m.end).unwrap_or(u32::MAX),
+                    });
+                }
+            }
+            Ok(out)
         })
     }
 
