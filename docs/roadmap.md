@@ -727,8 +727,12 @@ logged decision.
 - [ ] P10. Scanning labels and codes (Vision and VisionKit, on the phone).
 - [ ] P11. Scanning receipts: the full review, several products at once;
       Label or Receipt in New product, and the Products tour.
-- [ ] P12. Sync through a folder (Files, a security-scoped bookmark),
-      writing only when something changed.
+- [x] P12. Sync through a folder (Files, a security-scoped bookmark),
+      writing only when something changed. (2026-11-30: the toggle in
+      "Sync and keys", off by default; "Choose folder" and "Sync" in "Your
+      data"; syncs on unlock and a few seconds after edits, never in the
+      background; Android's write and probe rules and `terpoir.key`.
+      Restoring a new device from a folder comes later.)
 - [ ] P13. Share cards and problem reports.
 - [ ] P14. Quick capture: widget, Control Center and lock-screen controls,
       App Shortcuts, and write-only capture while locked.

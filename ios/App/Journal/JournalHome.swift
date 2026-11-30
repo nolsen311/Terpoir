@@ -24,6 +24,7 @@ struct JournalHome: View {
     @State private var touring = !OnboardingFlags().homeTourSeen
     @State private var sample = false
     @ObservedObject private var checkIns = CheckIns.shared
+    @AppStorage(FolderSync.key) private var folderSyncOn = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -58,6 +59,14 @@ struct JournalHome: View {
             if let session = checkIns.opened {
                 NavigationStack { CheckInView(repo: repo, session: session) }
             }
+        }
+        // Folder sync: on unlock (this view appearing) and a few seconds after
+        // edits, while the app is open; never in the background.
+        .task(id: folderSyncOn ? repo.revision : -1) {
+            guard folderSyncOn else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            try? repo.syncThroughFolder(FolderSync.shared, masterWrappedByRecovery: masterWrappedByRecovery)
         }
     }
 
