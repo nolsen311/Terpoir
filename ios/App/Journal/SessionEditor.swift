@@ -25,6 +25,8 @@ struct SessionEditor: View {
     @State private var effects: Set<String> = []
     @State private var rating = 0
     @State private var wouldRepeat: Bool?
+    /// Where it happened: a saved spot's ID, or "" for none.
+    @State private var spot = ""
     @State private var intention: String?
     @State private var social: String?
     @State private var moodBefore: UInt8?
@@ -74,6 +76,16 @@ struct SessionEditor: View {
                             ForEach(doseUnitsForMethod(method: method), id: \.self) { Text(label($0)).tag($0) }
                         }
                         .labelsHidden()
+                    }
+                }
+            }
+            let spots = repo.spots()
+            if !spots.isEmpty || !spot.isEmpty {
+                Picker("Spot", selection: $spot) {
+                    Text("None").tag("")
+                    ForEach(spots, id: \.id) { Text($0.data.name).tag($0.id) }
+                    if !spot.isEmpty, !spots.contains(where: { $0.id == spot }) {
+                        Text("Deleted spot").tag(spot)
                     }
                 }
             }
@@ -163,6 +175,7 @@ struct SessionEditor: View {
         })
         rating = Int(session.rating ?? 0)
         wouldRepeat = session.wouldRepeat
+        spot = session.spot ?? ""
         intention = session.intention
         social = session.social
         moodBefore = session.moodBefore
@@ -213,6 +226,7 @@ struct SessionEditor: View {
         }
         session.rating = rating == 0 ? nil : UInt8(rating)
         session.wouldRepeat = wouldRepeat
+        session.spot = spot.isEmpty ? nil : spot
         // Hidden fields hold what was loaded, so they're saved unchanged.
         session.intention = intention
         session.social = social

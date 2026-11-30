@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Terpoir-AppStore-exception
+// Copyright (C) 2026 The Terpoir Authors
+// See LICENSING.md for the additional permission under GPLv3 section 7.
+
+import SwiftUI
+import TerpoirCore
+
+/// Spots, as on Android (docs/design-decisions.md, "Spots: purpose types,
+/// never relationships"): a name the user picks ("Spot N" by default, never
+/// looked up from a location) and what it's for. A location is optional and
+/// comes with P6; fields this editor doesn't show yet (location, alerts,
+/// phones and licences from receipts) are saved as they were.
+let spotPurposes = ["blaze", "munch", "re_up", "chill"]
+let spotPurposeCategory = "spot_purpose"
+
+/// The first "Spot N" not taken, as Android's `nextSpotName`.
+func nextSpotName(_ existing: [String], prefix: String = "Spot") -> String {
+    let used = Set(existing.compactMap { name -> Int? in
+        guard name.hasPrefix(prefix + " ") else { return nil }
+        return Int(name.dropFirst(prefix.count + 1))
+    })
+    var n = 1
+    while used.contains(n) { n += 1 }
+    return "\(prefix) \(n)"
+}
+
+struct SpotEditor: View {
+    @ObservedObject var repo: JournalRepository
+    let id: String?
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var kept: SpotData?
+    @State private var name = ""
+    @State private var purposes: [TagRefData] = []
+    @State private var loaded = false
+    @State private var newPurpose = ""
+    @State private var error: String?
+    @State private var confirmDelete = false
+
+    var body: some View {
+        let custom = repo.tags(category: spotPurposeCategory)
+        let customNames = Dictionary(uniqueKeysWithValues: custom.map { ($0.id, $0.data.name) })
+        let offered = spotPurposes.map { TagRefData.builtin(slug: $0) } + custom.map { TagRefData.custom(id: $0.id) }
+        Form {
+            Section {
+                TextField("Name", text: $name)
+                    .textInputAutocapitalization(.words)
+            } footer: {
+                Text("Pick any name. Terpoir never names a spot from its location.")
+            }
+            Section("What it's for") {
+                ForEach(offered + purposes.filter { !offered.contains($0) }, id: \.self) { purpose in
+                    CheckRow(title: tagLabel(purpose, customNames), on: purposes.contains(purpose)) {
+                        purposes.toggle(purpose)
+                    }
+                }
+                HStack {
+                    TextField("New purpose", text: $newPurpose)
+                    Button("Add") { addPurpose() }
+                        .buttonStyle(.borderless)
+                        .disabled(newPurpose.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            Section("Location") {
+                if let kept, kept.latE7 != nil {
+                    Text("Location saved (within about \(kept.accuracyM ?? 0) m).")
+                } else {
+                    Text("No location saved. A spot works fine as just a name.")
+                }
+            }
+            if let error {
+                Text(error).foregroundStyle(.red)
+            }
+            if id != nil {
+                Button("Delete spot", role: .destructive) { confirmDelete = true }
+            }
+        }
+        .navigationTitle(id == nil ? "New spot" : "Edit spot")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save", action: save).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .confirmationDialog("Delete this spot?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let id { try? repo.delete(id) }
+                dismiss()
+            }
+        } message: {
+            Text("Its key is destroyed, so it can't be recovered. Sessions and purchases there stay.")
+        }
+        .onAppear(perform: load)
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        if let id, let spot = repo.spot(id) {
+            kept = spot
+            name = spot.name
+            purposes = spot.purposes
+        } else {
+            name = nextSpotName(repo.spots().map(\.data.name))
+        }
+    }
+
+    private func addPurpose() {
+        let label = newPurpose.trimmingCharacters(in: .whitespaces)
+        guard !label.isEmpty else { return }
+        do {
+            let tag = try repo.saveTag(id: nil, TagData(name: label, category: spotPurposeCategory))
+            purposes.append(.custom(id: tag))
+            newPurpose = ""
+        } catch {
+            self.error = "The purpose couldn't be saved. Try again."
+        }
+    }
+
+    private func save() {
+        var spot = kept ?? SpotData(
+            name: "", purposes: [], latE7: nil, lonE7: nil, accuracyM: nil, radiusM: nil, purchasePrompts: false
+        )
+        spot.name = name.trimmingCharacters(in: .whitespaces)
+        spot.purposes = purposes
+        do {
+            try repo.saveSpot(id: id, spot)
+            dismiss()
+        } catch {
+            self.error = "The spot couldn't be saved. Try again."
+        }
+    }
+}

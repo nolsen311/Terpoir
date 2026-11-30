@@ -688,8 +688,12 @@ logged decision.
       suggestions, and "Look up on the web" with its toggle.
 - [ ] P4. Insights and shop insights, with Android's thresholds and the
       healthcare reminder.
-- [ ] P5. Spots without location: named spots, purpose types, Re-up Spots
-      from purchases, the Spots list on the Products tab.
+- [x] P5. Spots without location: named spots, purpose types, Re-up Spots
+      from purchases, the Spots list on the Products tab. (2026-11-30: the
+      Spots list and editor (a "Spot N" name, the four purposes and custom
+      ones; a saved location is shown and kept), and a Spot picker on an
+      entry. Re-up Spots from purchases were already made by hand-logged
+      purchases.)
 - [ ] P6. Location for spots (Core Location, approximate or precise, each
       a pair): "You're near" and logging a session at a spot.
 - [ ] P7. The map picker and address search, each opt-in with its card.
