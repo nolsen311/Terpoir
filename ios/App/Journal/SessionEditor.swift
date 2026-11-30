@@ -251,8 +251,8 @@ struct SessionEditor: View {
             let saved = try repo.saveSession(id: id, session)
             // The check-in, when chosen, from the session's time.
             let suggested = CheckIns.defaultMinutes([method])
-            if checkInsOn, id == nil, checkInChoice ?? (suggested != nil),
-               let minutes = Int(checkInMinutes) ?? suggested ?? 60, minutes > 0,
+            let minutes = Int(checkInMinutes) ?? suggested ?? 60
+            if checkInsOn, id == nil, checkInChoice ?? (suggested != nil), minutes > 0,
                let at = CheckIns.fireDate(sessionMs: session.when.unixMs, minutes: minutes) {
                 Task { await CheckIns.shared.schedule(session: saved, at: at) }
             }
