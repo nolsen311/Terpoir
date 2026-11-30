@@ -57,12 +57,14 @@ fun NoteScreen(
     id: String?,
     onDone: () -> Unit,
     session: String? = null,
+    // The entry editor's mic button asks for voice whatever the default.
+    startVoice: Boolean? = null,
 ) {
     val scope = rememberCoroutineScope()
     var original by remember { mutableStateOf<SnippetData?>(null) }
     var loaded by remember { mutableStateOf(id == null) }
     var text by remember { mutableStateOf("") }
-    var voice by remember { mutableStateOf(id == null && settings.voiceFirst && settings.voiceIntroSeen) }
+    var voice by remember { mutableStateOf(id == null && (startVoice ?: settings.voiceFirst) && settings.voiceIntroSeen) }
     var intro by remember { mutableStateOf(id == null && !settings.voiceIntroSeen) }
     var tags by remember { mutableStateOf<List<TagProvenance>>(emptyList()) }
     var suggestions by remember { mutableStateOf<List<TagSuggestion>>(emptyList()) }

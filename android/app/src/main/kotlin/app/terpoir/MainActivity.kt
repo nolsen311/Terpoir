@@ -418,6 +418,8 @@ class MainActivity : ComponentActivity() {
                     },
                     showTour = onboarding.tourPending,
                     onTourDone = onboarding::tourShown,
+                    showProductsTour = onboarding.productsTourPending,
+                    onProductsTourDone = onboarding::productsTourShown,
                 ) { onClose, settings ->
                     PrivacyCenterScreen(
                         center = app.privacyCenter,

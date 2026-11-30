@@ -575,6 +575,22 @@ them; the other activities belong to Google's libraries.
   - **Google Maps** first appears in 0.2.1: 0.2.0 was built before the
     release Maps key existed (Terpoir-infra applied it on 2026-10-14), and
     a Play build without the key doesn't offer Google Maps.
+  - **0.11.1** (145 characters):
+    Headline: A maintenance release
+    Summary: no changes to the Android app ; the iPhone beta reports its version correctly
+    ```
+    <en-US>
+    Maintenance release: no changes to the Android app. It fixes how the iPhone beta reports its version, so this release reaches TestFlight testers.
+    </en-US>
+    ```
+  - **0.11.0** (485 characters):
+    Headline: One + to add, and say what you had
+    Summary: one + button to add ; say what you had and get product and effect suggestions ; label or receipt scanning in a new product ; tours of the home screen and shelf ; folder sync uploads only when something changed ; a security update for an encryption library
+    ```
+    <en-US>
+    One + button now adds a new entry: tap the mic to say what you had, and Terpoir suggests the product and effects from your words, on your phone. Each shelf list has its own +, and a new product's camera reads a label or a whole receipt. Short tours show you around the home screen and your shelf, with a pretend session to try. Folder sync now uploads only when something changed, so a cloud drive's app stops notifying you every time. Also a security update for an encryption library.
+    </en-US>
+    ```
   - **0.10.2** (86 characters):
     Headline: A maintenance release
     Summary: no changes to the app ; release tooling updates behind the scenes

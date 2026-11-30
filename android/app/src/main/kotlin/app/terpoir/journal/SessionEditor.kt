@@ -27,12 +27,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -103,6 +105,8 @@ fun SessionEditor(
     id: String?,
     onDone: () -> Unit,
     spotForNew: String? = null,
+    // A note captured while locked, to become this new entry's note on save.
+    attachNote: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf<SessionDraft?>(null) }
@@ -128,6 +132,9 @@ fun SessionEditor(
     val timelineGesture = rememberTimelineGesture()
     // The saved session: `id`, or the new session once saved to add a note.
     var sessionId by remember(id) { mutableStateOf(id) }
+    // "From what you said": what the session's notes name, and what was refused.
+    var heard by remember { mutableStateOf(Heard()) }
+    var refused by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(id) {
         products = repo.products()
@@ -144,6 +151,19 @@ fun SessionEditor(
         initial = draft
     }
     LaunchedEffect(sessionId, openNote) { sessionId?.let { if (openNote == null) notes = repo.sessionSnippets(it) } }
+    var attached by remember { mutableStateOf<SnippetData?>(null) }
+    LaunchedEffect(attachNote) { attached = attachNote?.let { repo.snippet(it) } }
+    LaunchedEffect(notes, attached) {
+        val text = (notes.map { it.data.text } + listOfNotNull(attached?.text)).joinToString("\n")
+        heard = if (text.isBlank()) {
+            Heard()
+        } else {
+            Heard(
+                products = repo.productsInText(text).map { it.id to text.quote(it.start, it.end) },
+                effects = repo.suggestTags(text).filter { it.category == EFFECT_CATEGORY }.map { it.tag to text.quote(it.start, it.end) },
+            )
+        }
+    }
     val current = draft ?: return
     val tracking = LocalTracking.current
     val shared = sessionId
@@ -152,7 +172,7 @@ fun SessionEditor(
         return
     }
     openNote?.let { target ->
-        NoteScreen(repo, settings, vocab, target.id, onDone = { openNote = null }, session = sessionId)
+        NoteScreen(repo, settings, vocab, target.id, onDone = { openNote = null }, session = sessionId, startVoice = target.voice)
         return
     }
 
@@ -160,11 +180,31 @@ fun SessionEditor(
     val checkIn = settings.followUpCheckIns && (checkInChoice ?: (checkInDefault != null))
     val checkInAfter = checkInMinutes ?: (checkInDefault ?: DEFAULT_CHECK_IN_MIN).toString()
 
+    // A note belongs to a saved session, so a new session is saved first;
+    // the editor stays open. [voice] true for the mic button.
+    fun newNote(voice: Boolean?) {
+        if (sessionId != null) {
+            openNote = NoteTarget(null, voice)
+        } else {
+            when (val result = current.toData()) {
+                is SessionDraft.Result.Invalid -> error = result.error
+                is SessionDraft.Result.Valid -> scope.launch {
+                    sessionId = repo.saveSession(null, result.data)
+                    openNote = NoteTarget(null, voice)
+                }
+            }
+        }
+    }
+
     fun save() {
         when (val result = current.toData()) {
             is SessionDraft.Result.Invalid -> error = result.error
             is SessionDraft.Result.Valid -> scope.launch {
                 val saved = repo.saveSession(sessionId, result.data)
+                // The attached note joins the entry, reviewed.
+                if (attachNote != null) {
+                    repo.snippet(attachNote)?.let { repo.saveSnippet(attachNote, it.copy(session = saved, addedWhileLocked = false)) }
+                }
                 val minutes = checkInAfter.trim().toIntOrNull()?.takeIf { it > 0 }
                 if (checkIn && minutes != null) checkIns.schedule(saved, current.whenMs + minutes * 60_000L)
                 onDone()
@@ -186,8 +226,46 @@ fun SessionEditor(
                 }
             },
             onSave = ::save,
+            // Nothing listens until asked: the mic starts a voice note, whose
+            // words the editor then suggests from (docs/design-decisions.md,
+            // "One add button").
+            floatingActionButton = {
+                FloatingActionButton(onClick = { newNote(true) }) {
+                    Icon(painterResource(R.drawable.ic_mic), contentDescription = stringResource(R.string.voice_note_new))
+                }
+            },
         ) {
             WhenRow(current.whenMs, current.utcOffsetMin) { ms, offset -> draft = current.copy(whenMs = ms, utcOffsetMin = offset) }
+
+            // The note being attached, shown so its words are in view.
+            attached?.let { note ->
+                Card(Modifier.fillMaxWidth()) {
+                    Text(note.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+                }
+            }
+            val offered = heard.offered(current.lines.mapNotNull { it.product }.toSet(), current.effects.keys, refused)
+            if (!offered.isEmpty()) {
+                FromWhatYouSaid(
+                    offered = offered,
+                    productLabel = { pid ->
+                        products.firstOrNull { it.id == pid }?.data?.let { p ->
+                            productLabel(p.name, p.brand?.let(productNames.brands::get), p.strains.mapNotNull(productNames.strains::get))
+                        }.orEmpty()
+                    },
+                    effectLabel = { tag -> tagLabel(tag, customEffects.associate { it.id to it.data.name }) },
+                    onProduct = { pid ->
+                        val empty = current.lines.indexOfFirst { it.product == null }
+                        val method = usualMethods[pid] ?: current.lines.getOrNull(empty)?.method ?: vocab.methods.first()
+                        draft = if (empty >= 0) {
+                            current.copy(lines = current.lines.toMutableList().also { it[empty] = it[empty].copy(product = pid) })
+                        } else {
+                            current.copy(lines = current.lines + LineDraft(product = pid, method = method, doseUnit = doseUnitsForMethod(method).firstOrNull()))
+                        }
+                    },
+                    onEffect = { tag -> draft = current.copy(effects = current.effects + (tag to DEFAULT_INTENSITY)) },
+                    onRefuse = { key -> refused = refused + key },
+                )
+            }
 
             SectionTitle(stringResource(R.string.session_products))
             current.lines.forEachIndexed { index, line ->
@@ -301,21 +379,7 @@ fun SessionEditor(
                 NotesAction(
                     notes = notes,
                     onOpen = { openNote = NoteTarget(it) },
-                    onNew = {
-                        // A note belongs to a saved session, so a new session is
-                        // saved first; the editor stays open.
-                        if (sessionId != null) {
-                            openNote = NoteTarget(null)
-                        } else {
-                            when (val result = current.toData()) {
-                                is SessionDraft.Result.Invalid -> error = result.error
-                                is SessionDraft.Result.Valid -> scope.launch {
-                                    sessionId = repo.saveSession(null, result.data)
-                                    openNote = NoteTarget(null)
-                                }
-                            }
-                        }
-                    },
+                    onNew = { newNote(null) },
                 )
             }
 
@@ -866,8 +930,74 @@ private fun NotesAction(notes: List<Entry<SnippetData>>, onOpen: (String) -> Uni
     }
 }
 
-/** A note to open over the session editor; `id` null for a new one. */
-private data class NoteTarget(val id: String?)
+/**
+ * A note to open over the session editor; `id` null for a new one, [voice]
+ * true to start listening (the mic button), null for the user's default.
+ */
+private data class NoteTarget(val id: String?, val voice: Boolean? = null)
+
+/** The words of [this] between two UTF-16 offsets (the core's spans), trimmed. */
+internal fun String.quote(start: UInt, end: UInt): String {
+    val from = start.toInt().coerceIn(0, length)
+    return substring(from, end.toInt().coerceIn(from, length)).trim()
+}
+
+/**
+ * What a session's notes name: products by ID and effect tags, each with the
+ * words it came from.
+ */
+internal data class Heard(
+    val products: List<Pair<String, String>> = emptyList(),
+    val effects: List<Pair<TagRefData, String>> = emptyList(),
+) {
+    fun isEmpty() = products.isEmpty() && effects.isEmpty()
+
+    /**
+     * What is still worth offering: not already in the entry ([inEntry],
+     * [effectsSet]) and not refused ([refused], by [key]).
+     */
+    fun offered(inEntry: Set<String>, effectsSet: Set<TagRefData>, refused: Set<String>) = Heard(
+        products = products.filter { (id, _) -> id !in inEntry && key(id) !in refused },
+        effects = effects.filter { (tag, _) -> tag !in effectsSet && key(tag) !in refused },
+    )
+
+    companion object {
+        fun key(product: String) = "product:$product"
+        fun key(tag: TagRefData) = "effect:$tag"
+    }
+}
+
+/** "From what you said": each suggestion with the words it came from, to add or refuse. */
+@Composable
+private fun FromWhatYouSaid(
+    offered: Heard,
+    productLabel: @Composable (String) -> String,
+    effectLabel: @Composable (TagRefData) -> String,
+    onProduct: (String) -> Unit,
+    onEffect: (TagRefData) -> Unit,
+    onRefuse: (String) -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.heard_title), style = MaterialTheme.typography.labelLarge)
+            for ((id, words) in offered.products) {
+                SuggestionRow(stringResource(R.string.heard_product, productLabel(id), words), { onProduct(id) }) { onRefuse(Heard.key(id)) }
+            }
+            for ((tag, words) in offered.effects) {
+                SuggestionRow(stringResource(R.string.heard_effect, effectLabel(tag), words), { onEffect(tag) }) { onRefuse(Heard.key(tag)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionRow(text: String, onAdd: () -> Unit, onRefuse: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        TextButton(onClick = onAdd) { Text(stringResource(R.string.add)) }
+        TextButton(onClick = onRefuse) { Text(stringResource(R.string.no)) }
+    }
+}
 
 /** The check-in delay offered when the session's methods suggest none. */
 private const val DEFAULT_CHECK_IN_MIN = 60

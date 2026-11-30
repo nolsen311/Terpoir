@@ -24,7 +24,7 @@ packages:
 settings:
   base:
     # Versions follow Android's for the same core (docs/roadmap.md, "iOS").
-    MARKETING_VERSION: "0.10.2"
+    MARKETING_VERSION: "0.11.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     # iPhone only for the MVP.
@@ -50,6 +50,12 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Terpoir
+        # XcodeGen writes "1.0" and "1" here unless told otherwise, which
+        # made every build "1.0 (1)" whatever MARKETING_VERSION and the
+        # workflow's build number said; App Store Connect then refused
+        # v0.11.0's upload as a duplicate.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:
