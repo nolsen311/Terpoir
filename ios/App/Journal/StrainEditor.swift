@@ -14,6 +14,9 @@ struct StrainFields: Equatable {
     var terpenes: [TagRefData] = []
     var levels: [TagRefData: String] = [:]
     var parents: [String] = []
+    /// Parents added by name that aren't in the journal yet: created as
+    /// name-only strains at Save, so cancelling leaves nothing behind.
+    var newParents: [String] = []
     var cannabinoids: [String] = []
     var lineage = ""
     var breeder = ""
@@ -75,12 +78,40 @@ struct StrainEditor: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var confirmDelete = false
+    @State private var newParentName = ""
 
     var body: some View {
         let tracking = repo.tracking()
         Form {
             TextField("Name", text: $fields.name)
                 .textInputAutocapitalization(.words)
+            let matches = OfflineCatalog.search(fields.name).filter { $0.name != fields.name }
+            if !matches.isEmpty {
+                Section {
+                    ForEach(matches, id: \.name) { strain in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(strain.name).font(.headline)
+                                let facts = [strain.strainType.map(label), strain.breeder, strain.parents.isEmpty ? nil : strain.parents.joined(separator: " × ")]
+                                    .compactMap { $0 }
+                                if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary) }
+                            }
+                            Spacer()
+                            Button("Use") {
+                                fields = fields.using(
+                                    strain,
+                                    step: tracking.strainDetail,
+                                    existing: repo.existingStrainIds(named: strain.parents)
+                                )
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Use \(strain.name) from the strain catalog")
+                        }
+                    }
+                } footer: {
+                    Text("From Kushy's open strain list (MIT), searched on your phone: nothing is sent. Using one fills only what's empty; check it before you save.")
+                }
+            }
             Section {
                 Picker("Type on the label", selection: $fields.type) {
                     Text("None").tag(String?.none)
@@ -176,6 +207,26 @@ struct StrainEditor: View {
                 Text(names[parent] ?? "Deleted strain")
             }
             .onDelete { fields.parents.remove(atOffsets: $0) }
+            ForEach(fields.newParents, id: \.self) { name in
+                Text("\(name) (new)")
+            }
+            .onDelete { fields.newParents.remove(atOffsets: $0) }
+            HStack {
+                TextField("A new parent by name", text: $newParentName)
+                    .textInputAutocapitalization(.words)
+                Button("Add") {
+                    let name = newParentName.trimmingCharacters(in: .whitespaces)
+                    let found = repo.existingStrainIds(named: [name]).first ?? ""
+                    if !found.isEmpty {
+                        if !fields.parents.contains(found) { fields.parents.append(found) }
+                    } else if !fields.newParents.contains(name) {
+                        fields.newParents.append(name)
+                    }
+                    newParentName = ""
+                }
+                .buttonStyle(.borderless)
+                .disabled(newParentName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
             Menu("Add a parent from your journal") {
                 ForEach(others.filter { !fields.parents.contains($0.id) }, id: \.id) { strain in
                     Button(strain.data.name) { fields.parents.append(strain.id) }
@@ -204,7 +255,12 @@ struct StrainEditor: View {
 
     private func save() {
         do {
-            try repo.saveStrain(id: id, fields.data(keeping: kept, tracking: repo.tracking()))
+            var toSave = fields
+            // New parents become name-only strains now, at Save.
+            if !toSave.newParents.isEmpty, repo.tracking().strainDetail == .detailed {
+                toSave.parents += try repo.strainIds(named: toSave.newParents).filter { !toSave.parents.contains($0) }
+            }
+            try repo.saveStrain(id: id, toSave.data(keeping: kept, tracking: repo.tracking()))
             dismiss()
         } catch {
             self.error = "The strain couldn't be saved. Try again."
