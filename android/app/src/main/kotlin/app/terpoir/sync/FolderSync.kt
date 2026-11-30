@@ -33,16 +33,20 @@ import kotlinx.coroutines.withContext
  * files. Each sync:
  * 1. imports every blob not seen before (another device's, or a retry);
  * 2. writes this device's full state as new blobs, each under a temporary
- *    name renamed when complete, so no device reads half a file;
+ *    name renamed when complete, so no device reads half a file, but only
+ *    when it changed since this device last wrote to the folder ([mustWrite]):
+ *    a cloud drive's app may announce every upload, so a sync with nothing
+ *    new only reads (docs/design-decisions.md, "Fewer uploads");
  * 3. deletes this device's previous blobs, which the new ones supersede;
  * 4. writes `terpoir.key` (the master key wrapped by the recovery key, from
  *    [masterWrappedByRecovery]) if the folder has none, or replaces the one
  *    this device wrote if its own copy changed. A new device restores from
  *    the folder with the recovery key ([readForRestore]).
  *
- * Before these, a small probe file is written, read back and deleted, so a
- * folder that can't take files fails even when there is nothing new to
- * write. Whether the last sync worked is kept ([working]) for the card.
+ * A sync with nothing to write first writes a small probe file, reads it back
+ * and deletes it, so a folder that can't take files still fails; at most once
+ * a day while syncs keep working ([mustProbe]). Whether the last sync worked
+ * is kept ([working]) for the card.
  */
 class FolderSync(private val context: Context, private val masterWrappedByRecovery: () -> ByteArray?) {
     private val prefs = context.getSharedPreferences("folder_sync", Context.MODE_PRIVATE)
@@ -117,7 +121,6 @@ class FolderSync(private val context: Context, private val masterWrappedByRecove
         withContext(Dispatchers.IO) {
             val resolver = context.contentResolver
             val dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-            probe(resolver, tree, dir)
             val seen = prefs.getStringSet(KEY_SEEN, emptySet()).orEmpty().toMutableSet()
             val own = prefs.getStringSet(KEY_OWN, emptySet()).orEmpty()
 
@@ -137,9 +140,26 @@ class FolderSync(private val context: Context, private val masterWrappedByRecove
                 imported++
             }
 
-            // 2. Write this device's full state under fresh names.
+            // Taken after importing: a merge that changed something changes
+            // it, so this device writes the merged state; one that changed
+            // nothing doesn't, so two devices settle.
+            val fingerprint = journal.syncStateFingerprint()
+            val now = System.currentTimeMillis()
+            val writing = mustWrite(
+                fingerprint,
+                prefs.getString(KEY_WRITTEN_STATE, null),
+                own,
+                blobs(resolver, tree).map { it.first }.toSet(),
+            )
+            if (mustProbe(writing, working, prefs.getLong(KEY_PROBED, 0), now)) {
+                probe(resolver, tree, dir)
+                prefs.edit().putLong(KEY_PROBED, now).apply()
+            }
+
+            // 2. Write this device's full state under fresh names, if it
+            //    changed since the last write.
             val written = mutableSetOf<String>()
-            for (blob in journal.exportSyncBlobs()) {
+            for (blob in if (writing) journal.exportSyncBlobs() else emptyList()) {
                 val name = blob.name + SUFFIX
                 val partial = DocumentsContract.createDocument(resolver, dir, MIME, name + PARTIAL)
                     ?: throw IOException("couldn't create a file in the folder")
@@ -159,17 +179,19 @@ class FolderSync(private val context: Context, private val masterWrappedByRecove
 
             // 3. Remove this device's previous blobs (and stray partials).
             for ((name, doc) in blobs(resolver, tree, includePartial = true)) {
-                if ((name in own && name !in written) || name.endsWith(PARTIAL)) {
+                if ((writing && name in own && name !in written) || name.endsWith(PARTIAL)) {
                     runCatching { DocumentsContract.deleteDocument(resolver, doc) }
                 }
             }
+            val ownNow = if (writing) written else own
             writeKeyFile(resolver, tree, dir)
 
             // Seen names that are gone from the folder need not be kept.
             val present = blobs(resolver, tree).map { it.first }.toSet()
             prefs.edit()
                 .putStringSet(KEY_SEEN, seen.filter { it in present }.toSet())
-                .putStringSet(KEY_OWN, written)
+                .putStringSet(KEY_OWN, ownNow)
+                .putString(KEY_WRITTEN_STATE, if (writing) fingerprint else prefs.getString(KEY_WRITTEN_STATE, null))
                 .putLong(KEY_LAST, System.currentTimeMillis())
                 .apply()
             Outcome(imported, written.size, needsUpdate)
@@ -280,6 +302,8 @@ class FolderSync(private val context: Context, private val masterWrappedByRecove
         const val KEY_LAST = "last"
         const val KEY_KEY_WRITTEN = "key_written"
         const val KEY_OK = "ok"
+        const val KEY_WRITTEN_STATE = "written_state"
+        const val KEY_PROBED = "probed"
         const val PROBE = "terpoir-check.tmp"
         val PROBE_BYTES = "Terpoir folder check".toByteArray()
         const val KEY_FILE = "terpoir.key"
@@ -289,3 +313,23 @@ class FolderSync(private val context: Context, private val masterWrappedByRecove
         val BLOB = Regex("[0-9a-f]{32}\\.terpoir")
     }
 }
+
+/** How often a sync with nothing to write checks that the folder takes files. */
+internal const val PROBE_EVERY_MS = 24 * 60 * 60 * 1000L
+
+/**
+ * Whether a sync writes this device's state: when it changed since this
+ * device last wrote ([fingerprint] against [written], the core's
+ * `syncStateFingerprint`), or when this device's files aren't all in the
+ * folder ([own] against [present]: a new folder, or files removed).
+ */
+internal fun mustWrite(fingerprint: String, written: String?, own: Set<String>, present: Set<String>): Boolean =
+    written != fingerprint || own.isEmpty() || !present.containsAll(own)
+
+/**
+ * Whether a sync writes the probe file first: only when it writes nothing
+ * else (its own files prove the folder takes them), and then only if the
+ * last sync failed or never ran, or the last probe is a day old.
+ */
+internal fun mustProbe(writing: Boolean, working: Boolean?, lastProbeMs: Long, nowMs: Long): Boolean =
+    !writing && (working != true || nowMs - lastProbeMs !in 0 until PROBE_EVERY_MS)

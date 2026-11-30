@@ -1107,6 +1107,7 @@ dependencies = [
  "postcard",
  "proptest",
  "serde",
+ "sha2",
  "terpoir-crypto",
  "terpoir-model",
  "terpoir-store",

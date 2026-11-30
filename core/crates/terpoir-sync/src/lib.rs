@@ -36,7 +36,7 @@ pub use blob::{
 pub use error::{Error, Result};
 pub use exchange::{
     BlobInspection, ImportSummary, StoreReplica, apply_pending, export_blobs, import_blob,
-    inspect_blob,
+    inspect_blob, state_fingerprint,
 };
 pub use hlc::{Clock, MAX_DRIFT_MS};
 pub use merge::{MemoryReplica, Replica, apply_changes, merge_document, prunable_markers};

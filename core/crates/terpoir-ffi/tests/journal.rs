@@ -529,12 +529,31 @@ fn two_devices_sync_through_blobs() {
     )
     .unwrap();
 
+    let empty = phone.sync_state_fingerprint().unwrap();
     let id = phone.save_session(None, session(None), 10).unwrap();
-    for blob in phone.export_sync_blobs().unwrap() {
+    // An edit changes the fingerprint; exporting doesn't.
+    let edited = phone.sync_state_fingerprint().unwrap();
+    assert_ne!(edited, empty);
+    let blobs = phone.export_sync_blobs().unwrap();
+    assert_eq!(phone.sync_state_fingerprint().unwrap(), edited);
+    let before = tablet.sync_state_fingerprint().unwrap();
+    for blob in &blobs {
         assert_eq!(blob.name.len(), 32);
-        let result = tablet.import_sync_blob(blob.bytes, 20).unwrap();
+        let result = tablet.import_sync_blob(blob.bytes.clone(), 20).unwrap();
         assert_eq!(result.deferred, 0);
     }
+    // A merge that changed something changes it; the same blobs again
+    // don't, so two devices settle instead of rewriting each other.
+    let merged = tablet.sync_state_fingerprint().unwrap();
+    assert_ne!(merged, before);
+    for blob in &blobs {
+        tablet.import_sync_blob(blob.bytes.clone(), 21).unwrap();
+    }
+    assert_eq!(tablet.sync_state_fingerprint().unwrap(), merged);
+    for blob in tablet.export_sync_blobs().unwrap() {
+        phone.import_sync_blob(blob.bytes, 22).unwrap();
+    }
+    assert_eq!(phone.sync_state_fingerprint().unwrap(), edited);
     // Nothing from a newer app version to keep or apply.
     assert_eq!(tablet.pending_record_count().unwrap(), 0);
     assert_eq!(tablet.apply_pending_records(20).unwrap(), 0);
@@ -545,6 +564,8 @@ fn two_devices_sync_through_blobs() {
         phone.import_sync_blob(blob.bytes, 30).unwrap();
     }
     assert!(phone.get_session(id).unwrap().is_none());
+    // A deletion changes it too.
+    assert_ne!(phone.sync_state_fingerprint().unwrap(), edited);
 
     // A blob from an unrelated journal is refused.
     let stranger_dir = Device::new();
