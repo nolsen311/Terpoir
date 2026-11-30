@@ -134,6 +134,7 @@ without it.
       entry's note, with product and effect suggestions from the core;
       only + buttons on the Products tab, with Label or Receipt in New
       product; a first-visit Products tour. Core, then Android, then iOS.
+      (Core: #290. Android: #294. iOS: I5 P1 and P2.)
 - [x] R8 log stripping; release builds log nothing.
 
 ## Phase 3: Journaling features
