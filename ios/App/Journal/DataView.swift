@@ -30,6 +30,8 @@ struct ExportDocument: FileDocument {
 struct DataView: View {
     @ObservedObject var repo: JournalRepository
     let masterWrappedByRecovery: @MainActor () throws -> Data
+    /// Replays the home tour.
+    var showTour: () -> Void = {}
 
     @State private var exporting: ExportDocument?
     @State private var importing = false
@@ -64,6 +66,7 @@ struct DataView: View {
             Section {
                 NavigationLink("Privacy Center") { PrivacyCenterView(repo: repo) }
                 NavigationLink("App lock") { AutoLockView() }
+                Button("Show me around", action: showTour)
             }
             Section {
                 NavigationLink("What I track") { WhatITrackView(repo: repo) }
