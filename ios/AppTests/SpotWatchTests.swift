@@ -9,15 +9,15 @@ import XCTest
 @MainActor
 final class SpotWatchTests: XCTestCase {
     private var defaults: UserDefaults!
-    private var name = ""
+    private var suiteName = ""
 
     override func setUp() async throws {
-        name = "app.terpoir.tests.spotwatch.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        suiteName = "app.terpoir.tests.spotwatch.\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
 
     override func tearDown() async throws {
-        defaults.removePersistentDomain(forName: name)
+        defaults.removePersistentDomain(forName: suiteName)
     }
 
     private func alert(_ lat: Int32, sessions: UInt32 = 1) -> SpotAlert {
