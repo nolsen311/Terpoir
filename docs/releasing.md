@@ -261,10 +261,21 @@ for TestFlight only when the tag's version is iOS's `MARKETING_VERSION` in
 4. In App Store Connect, answer the build's export compliance questions,
    then add it to internal testing. Submitting for review stays manual.
 
-The certificate, its password, the profile and the API key are secrets of
-the `app-store` environment only (`docs/design-decisions.md`, "Signing
-keys"). The certificate and profile expire after a year: make new ones as
-in the first setup and replace the secrets.
+The certificate, its password, the two profiles and the API key are
+secrets of the `app-store` environment only (`docs/design-decisions.md`,
+"Signing keys"). The certificate and profiles expire after a year: make
+new ones as in the first setup and replace the secrets.
+
+**The widget extension's profile** (quick capture, from 0.12; once):
+1. In the Apple Developer portal, under Identifiers, register an App ID
+   `app.terpoir.widgets` (no capabilities needed).
+2. Under Profiles, create an App Store Connect distribution profile for
+   it with the existing distribution certificate, and download it.
+3. Add it to the `app-store` environment as `APPLE_WIDGETS_PROFILE_BASE64`
+   (`base64 -i profile.mobileprovision | pbcopy` on a Mac, or
+   `base64 -w0 profile.mobileprovision` on Linux).
+
+Without it, the `testflight` job stops at "Check the secrets" and names it.
 
 ## Notes
 

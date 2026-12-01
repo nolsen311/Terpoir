@@ -104,13 +104,16 @@ jobs:
           # The archive must carry the tag's version and this run's build
           # number, or App Store Connect refuses it (or worse, takes it under
           # the wrong version).
-          plist="$RUNNER_TEMP/Terpoir.xcarchive/Products/Applications/Terpoir.app/Info.plist"
-          short=$(plutil -extract CFBundleShortVersionString raw "$plist")
-          build=$(plutil -extract CFBundleVersion raw "$plist")
-          if [ "$short" != "${GITHUB_REF_NAME#v}" ] || [ "$build" != "$GITHUB_RUN_NUMBER" ]; then
-            echo "::error::The archive is $short ($build), not ${GITHUB_REF_NAME#v} ($GITHUB_RUN_NUMBER)."
-            exit 1
-          fi
+          # The widget extension must match the app, or the upload is refused.
+          app="$RUNNER_TEMP/Terpoir.xcarchive/Products/Applications/Terpoir.app"
+          for plist in "$app/Info.plist" "$app/PlugIns/TerpoirWidgets.appex/Info.plist"; do
+            short=$(plutil -extract CFBundleShortVersionString raw "$plist")
+            build=$(plutil -extract CFBundleVersion raw "$plist")
+            if [ "$short" != "${GITHUB_REF_NAME#v}" ] || [ "$build" != "$GITHUB_RUN_NUMBER" ]; then
+              echo "::error::${plist#"$RUNNER_TEMP"/} is $short ($build), not ${GITHUB_REF_NAME#v} ($GITHUB_RUN_NUMBER)."
+              exit 1
+            fi
+          done
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/Terpoir.xcarchive.tgz" Terpoir.xcarchive
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -136,6 +139,7 @@ jobs:
           APPLE_DIST_P12_BASE64: ${{ secrets.APPLE_DIST_P12_BASE64 }}
           APPLE_DIST_P12_PASSWORD: ${{ secrets.APPLE_DIST_P12_PASSWORD }}
           APPLE_PROFILE_BASE64: ${{ secrets.APPLE_PROFILE_BASE64 }}
+          APPLE_WIDGETS_PROFILE_BASE64: ${{ secrets.APPLE_WIDGETS_PROFILE_BASE64 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
@@ -143,7 +147,7 @@ jobs:
           set -euo pipefail
           missing=0
           for name in APPLE_DIST_P12_BASE64 APPLE_DIST_P12_PASSWORD APPLE_PROFILE_BASE64 \
-                      ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
+                      APPLE_WIDGETS_PROFILE_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
             if [ -z "${!name}" ]; then
               echo "::error::The app-store environment has no secret named $name."
               missing=1
@@ -156,11 +160,14 @@ jobs:
           name: ios-archive
           path: ${{ runner.temp }}
 
-      - name: Install the certificate and profile
+      # Two App Store profiles: the app's and the widget extension's
+      # (app.terpoir.widgets, quick capture), each checked against its ID.
+      - name: Install the certificate and profiles
         env:
           P12_BASE64: ${{ secrets.APPLE_DIST_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.APPLE_DIST_P12_PASSWORD }}
           PROFILE_BASE64: ${{ secrets.APPLE_PROFILE_BASE64 }}
+          WIDGETS_PROFILE_BASE64: ${{ secrets.APPLE_WIDGETS_PROFILE_BASE64 }}
         run: |
           set -euo pipefail
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/Terpoir.xcarchive.tgz"
@@ -176,21 +183,27 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
 
-          profile="$RUNNER_TEMP/profile.mobileprovision"
-          printf '%s' "$PROFILE_BASE64" | base64 --decode > "$profile"
-          security cms -D -i "$profile" > "$RUNNER_TEMP/profile.plist"
-          uuid=$(plutil -extract UUID raw "$RUNNER_TEMP/profile.plist")
-          name=$(plutil -extract Name raw "$RUNNER_TEMP/profile.plist")
-          team=$(plutil -extract TeamIdentifier.0 raw "$RUNNER_TEMP/profile.plist")
-          app=$(plutil -extract Entitlements.application-identifier raw "$RUNNER_TEMP/profile.plist")
-          if [ "$app" != "$team.app.terpoir" ]; then
-            echo "::error::The profile is for $app, not $team.app.terpoir."
-            exit 1
-          fi
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp "$profile" ~/Library/MobileDevice/Provisioning\ Profiles/"$uuid".mobileprovision
-          rm -f "$profile"
-          echo "PROFILE_NAME=$name" >> "$GITHUB_ENV"
+          # install_profile BASE64 BUNDLE_ID ENV_NAME: checks the profile is for the
+          # bundle ID and records its name for the export options.
+          install_profile() {
+            profile="$RUNNER_TEMP/profile.mobileprovision"
+            printf '%s' "$1" | base64 --decode > "$profile"
+            security cms -D -i "$profile" > "$RUNNER_TEMP/profile.plist"
+            uuid=$(plutil -extract UUID raw "$RUNNER_TEMP/profile.plist")
+            name=$(plutil -extract Name raw "$RUNNER_TEMP/profile.plist")
+            team=$(plutil -extract TeamIdentifier.0 raw "$RUNNER_TEMP/profile.plist")
+            app=$(plutil -extract Entitlements.application-identifier raw "$RUNNER_TEMP/profile.plist")
+            if [ "$app" != "$team.$2" ]; then
+              echo "::error::The profile in $3 is for $app, not $team.$2."
+              exit 1
+            fi
+            cp "$profile" ~/Library/MobileDevice/Provisioning\ Profiles/"$uuid".mobileprovision
+            rm -f "$profile"
+            echo "$3=$name" >> "$GITHUB_ENV"
+          }
+          install_profile "$PROFILE_BASE64" app.terpoir PROFILE_NAME
+          install_profile "$WIDGETS_PROFILE_BASE64" app.terpoir.widgets WIDGETS_PROFILE_NAME
           echo "TEAM_ID=$team" >> "$GITHUB_ENV"
 
       # Signs and uploads in one step. Symbols aren't sent: Apple's crash
@@ -212,7 +225,10 @@ jobs:
               "signingStyle": "manual",
               "signingCertificate": "Apple Distribution",
               "teamID": os.environ["TEAM_ID"],
-              "provisioningProfiles": {"app.terpoir": os.environ["PROFILE_NAME"]},
+              "provisioningProfiles": {
+                  "app.terpoir": os.environ["PROFILE_NAME"],
+                  "app.terpoir.widgets": os.environ["WIDGETS_PROFILE_NAME"],
+              },
               "uploadSymbols": False,
               "manageAppVersionAndBuildNumber": False,
           }

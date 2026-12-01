@@ -28,6 +28,9 @@ struct JournalHome: View {
     @AppStorage(FolderSync.key) private var folderSyncOn = false
     @ObservedObject private var spotWatch = SpotWatch.shared
     @AppStorage(SpotWatch.notifyKey) private var notifyOn = false
+    /// A widget, control or quick action asked for a new note or entry; it
+    /// opens here, so only once the journal is unlocked.
+    @ObservedObject private var capture = CaptureRequests.shared
     @AppStorage(SpotWatch.promptsKey) private var promptsOn = false
 
     var body: some View {
@@ -62,6 +65,15 @@ struct JournalHome: View {
         // The Products tour, the first time that tab opens after the home tour.
         .onChange(of: tab) { _, shown in
             if shown == 1, !touring, !OnboardingFlags().productsTourSeen { productsTouring = true }
+        }
+        .sheet(isPresented: Binding(get: { capture.pending != nil }, set: { if !$0 { capture.pending = nil } })) {
+            NavigationStack {
+                switch capture.pending {
+                case .note: NoteEditor(repo: repo, id: nil)
+                case .entry: SessionEditor(repo: repo, id: nil)
+                case nil: EmptyView()
+                }
+            }
         }
         .sheet(isPresented: $sample) {
             NavigationStack { SampleSessionView() }

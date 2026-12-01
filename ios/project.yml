@@ -62,6 +62,9 @@ targets:
     dependencies:
       - package: TerpoirCore
       - package: MapLibre
+      # Quick capture's widget and controls (docs/design-decisions.md,
+      # "Quick capture"), embedded in the app.
+      - target: TerpoirWidgets
     info:
       path: App/Info.plist
       properties:
@@ -108,6 +111,31 @@ targets:
         # iPhone only. Set here as well as for the project, because
         # XcodeGen's iOS application preset sets iPhone and iPad per target.
         TARGETED_DEVICE_FAMILY: "1"
+
+  # The widget and Control Center controls: "New note" and "New entry"
+  # buttons that open the app. No App Group and no journal access; signed
+  # with its own App Store profile (app.terpoir.widgets).
+  TerpoirWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - App/QuickCapture/CaptureIntents.swift
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Terpoir
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.terpoir.widgets
+        PRODUCT_NAME: TerpoirWidgets
+        DEVELOPMENT_TEAM: J38845GAY8
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: "YES"
 
   TerpoirTests:
     type: bundle.unit-test
