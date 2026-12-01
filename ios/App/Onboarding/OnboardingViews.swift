@@ -32,6 +32,7 @@ struct CreateView: View {
     let onCreate: () -> Void
     let onRestore: () -> Void
     let error: String?
+    var report: Reportable?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -40,6 +41,7 @@ struct CreateView: View {
             Text("Your journal is encrypted on this device and unlocks with your face, fingerprint or passcode.")
             if let error {
                 Text(error).foregroundStyle(.red)
+                if let report { ReportButton(report: report) }
             }
             Button("Start a new journal", action: onCreate).buttonStyle(.borderedProminent)
             Button("I have a journal", action: onRestore)

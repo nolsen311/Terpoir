@@ -99,6 +99,8 @@ final class TerpoirAppDelegate: NSObject, UIApplicationDelegate {
         // Region events can start the app in the background; the watcher's
         // location manager has to exist to receive them.
         _ = SpotWatch.shared
+        // Crash diagnostics from iOS, kept for a report the user can send.
+        CrashReports.shared.start()
         return true
     }
 

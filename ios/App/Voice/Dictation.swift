@@ -191,6 +191,7 @@ struct DictationControls: View {
         case .failed:
             Text("Speech recognition stopped. Try again, or type instead.").font(.footnote)
             Button("Speak", action: onSpeak)
+            ReportButton(report: Reportable("voice_failed"))
         case .idle:
             Button { onSpeak() } label: { Label("Speak", systemImage: "mic") }
         }
