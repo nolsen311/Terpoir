@@ -396,6 +396,7 @@ Making a new note should take one tap from outside the app. Every entry point op
   - **Formats:** a card image or plain text, with a live preview of exactly what goes out. The "Made with Terpoir" mark and its toggle work as described above.
   - **The card is never written to storage.** Instead of a temporary file, an in-app content provider (`ShareProvider`, not exported) serves the PNG from memory to the app the user picks, with a one-URI read grant. The card is dropped when the share screen closes, so there is nothing to delete and nothing reaches the gallery.
   - **Copy text** uses the sensitive clipboard (hidden from previews on Android 13+, cleared after a minute).
+- **iOS implementation (2026-12-01, roadmap I5 P13):** a Share button on saved sessions and products (what's saved, not unsaved edits) opens the same screen: the same fields and defaults (each hidden with its "What I track" point), the date choice for sessions, card or text with a live preview, the mark and its toggle, and the notice. The card is a SwiftUI view drawn in memory (`ImageRenderer`) and handed to the share sheet (`ShareLink`), never saved to Photos or the app's storage; the user can still choose "Save Image" in the share sheet, as with any shared image. **Copy text** goes to this device's clipboard only (`localOnly`, so not Universal Clipboard) with a one-minute expiry, iOS's nearest to Android's sensitive clipboard.
 
 ### Full export
 - **Encrypted export (default):** whole journal as an archive encrypted under the recovery key; same format as export/import sync.
