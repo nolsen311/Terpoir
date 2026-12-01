@@ -18,6 +18,16 @@ final class ReceiptReviewTests: XCTestCase {
         XCTAssertTrue(ReviewShop.new("Green Leaf").confirmedByUser)
     }
 
+    func testALinesPackageReadsAsBought() {
+        XCTAssertEqual(sizeText(PackageSizeData(milli: 3_500, unit: "g", pack: nil, per: nil)), "3.5 g")
+        XCTAssertEqual(sizeText(PackageSizeData(milli: 500, unit: "g", pack: 5, per: "each")), "5 × 0.5 g")
+        XCTAssertEqual(sizeText(PackageSizeData(milli: 100, unit: "mg", pack: 10, per: "total")), "10-pack, 0.1 mg in all")
+        XCTAssertEqual(sizeText(PackageSizeData(milli: nil, unit: nil, pack: 5, per: nil)), "5-pack")
+        XCTAssertNil(lineSize(ItemBreakdownData(
+            name: "GUMMIES", sizeMilli: nil, sizeUnit: nil, form: "edible", strainType: nil, quantity: nil, pack: nil, other: [], subtype: nil
+        )))
+    }
+
     func testTheProductsTourRingsThePlusAndShowsOnceUntilReplayed() throws {
         XCTAssertEqual(productsTourSteps.map(\.target), [nil, .control("New product"), nil])
         XCTAssertEqual(tourLabel(.control("New product")), "New product")
