@@ -99,6 +99,7 @@ final class TerpoirAppDelegate: NSObject, UIApplicationDelegate {
         // Region events can start the app in the background; the watcher's
         // location manager has to exist to receive them.
         _ = SpotWatch.shared
+        SpotWatch.registerCategory()
         return true
     }
 
@@ -198,6 +199,15 @@ struct PrivacyCenterView: View {
             }
             ToggleCard(toggle: CheckIns.toggle, isOn: isOn(CheckIns.toggle), header: "Notifications") { on in
                 set(CheckIns.toggle, on)
+            }
+            // Alert tiers matter only with "Notify me" on.
+            if isOn(SpotWatch.notifyToggle) {
+                ToggleCard(toggle: SpotWatch.namesToggle, isOn: isOn(SpotWatch.namesToggle)) { on in
+                    set(SpotWatch.namesToggle, on)
+                }
+                ToggleCard(toggle: SpotWatch.detailsToggle, isOn: isOn(SpotWatch.detailsToggle)) { on in
+                    set(SpotWatch.detailsToggle, on)
+                }
             }
             ToggleCard(toggle: FolderSync.toggle, isOn: isOn(FolderSync.toggle), header: "Sync and keys") { on in
                 set(FolderSync.toggle, on)
