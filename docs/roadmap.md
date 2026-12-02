@@ -732,11 +732,13 @@ logged decision.
       pending reminder saying only "Quick check-in?", its session an
       opaque ID in the app's defaults; tapping opens the one-screen
       check-in after unlock.)
-- [ ] P9. Region alerts and purchase prompts (region monitoring rotating
+- [x] P9. Region alerts and purchase prompts (region monitoring rotating
       the nearest ~20 spots).
-      (2026-11-30, in progress: "Notify me at my spots" and "Purchase
-      reminders", discreet, with the nearest 20 regions replaced at each
-      unlock and edit. Left: the Named and Rich alert tiers.)
+      (2026-11-30: "Notify me at my spots" and "Purchase reminders",
+      discreet, with the nearest 20 regions replaced at each unlock and
+      edit. 2026-12-01: the Named and Rich alert tiers and their
+      notification cache; on the lock screen they follow iOS's Show
+      Previews setting, a logged platform exception.)
 - [x] P10. Scanning labels and codes (Vision and VisionKit, on the phone).
       (2026-11-30: New product's Label scan, one in-memory photo read by
       Vision for text and codes, parsed by the core; the product editor's

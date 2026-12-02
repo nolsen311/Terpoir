@@ -32,6 +32,8 @@ struct JournalHome: View {
     /// opens here, so only once the journal is unlocked.
     @ObservedObject private var capture = CaptureRequests.shared
     @AppStorage(SpotWatch.promptsKey) private var promptsOn = false
+    @AppStorage(SpotWatch.namesKey) private var alertNames = false
+    @AppStorage(SpotWatch.detailsKey) private var alertDetails = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -94,7 +96,8 @@ struct JournalHome: View {
         }
         // "Notify me" and purchase reminders: what iOS watches is replaced on
         // unlock and after edits, the nearest first when a fix is allowed.
-        .task(id: notifyOn || promptsOn ? repo.revision : -1) {
+        // A tier turned on rebuilds the notification cache too.
+        .task(id: "\(notifyOn || promptsOn ? repo.revision : -1) \(alertNames) \(alertDetails)") {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
             var fix: CurrentLocation.Fix?

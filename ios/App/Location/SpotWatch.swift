@@ -34,6 +34,9 @@ final class SpotWatch: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = SpotWatch()
 
     static let notifyKey = "privacy.notify_spots"
+    static let namesKey = "privacy.alert_names"
+    static let detailsKey = "privacy.alert_details"
+    static let alertCategory = "spot-alert"
     static let promptsKey = "privacy.purchase_prompts"
     static let alertId = "spot-alert"
     static let promptId = "purchase-prompt"
@@ -58,14 +61,20 @@ final class SpotWatch: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let defaults: UserDefaults
     private let center: UNUserNotificationCenter?
 
-    init(defaults: UserDefaults = .standard, center: UNUserNotificationCenter? = .current()) {
+    private let cache: AlertCache
+
+    init(defaults: UserDefaults = .standard, center: UNUserNotificationCenter? = .current(), cache: AlertCache = .shared) {
         self.defaults = defaults
         self.center = center
+        self.cache = cache
         super.init()
         manager.delegate = self
     }
 
     var notifyOn: Bool { defaults.bool(forKey: Self.notifyKey) }
+    var tier: AlertTier {
+        AlertTier.from(names: defaults.bool(forKey: Self.namesKey), details: defaults.bool(forKey: Self.detailsKey))
+    }
     var promptsOn: Bool { defaults.bool(forKey: Self.promptsKey) }
 
     /// Whether iOS lets Terpoir watch regions while it isn't open.
@@ -108,6 +117,18 @@ final class SpotWatch: NSObject, ObservableObject, CLLocationManagerDelegate {
             return
         }
         let chosen = Self.choose(alerts: alerts, prompts: prompts, near: near)
+        // What the tier lets an alert say about each watched spot, by its
+        // opaque ID; nothing at the discreet tier.
+        let tier = self.tier
+        if tier > .discreet {
+            var spots: [String: CachedSpot] = [:]
+            for (index, alert) in alerts.enumerated() where chosen.contains(where: { $0.id == "s\(index)" }) {
+                spots["s\(index)"] = CachedSpot(alert, tier: tier)
+            }
+            cache.write(spots)
+        } else {
+            cache.delete()
+        }
         stop { _ in true }
         for region in chosen {
             let radius = min(Double(max(region.radiusM, Self.minRadiusM)), manager.maximumRegionMonitoringDistance)
@@ -149,6 +170,7 @@ final class SpotWatch: NSObject, ObservableObject, CLLocationManagerDelegate {
         stop { $0.hasPrefix("s") }
         center?.removePendingNotificationRequests(withIdentifiers: [Self.alertId])
         center?.removeDeliveredNotifications(withIdentifiers: [Self.alertId])
+        cache.delete()
         defaults.removeObject(forKey: Self.quietUntilKey)
         defaults.removeObject(forKey: Self.quietBeforeKey)
     }
@@ -183,7 +205,8 @@ final class SpotWatch: NSObject, ObservableObject, CLLocationManagerDelegate {
             let fires = now.addingTimeInterval(Self.dwell)
             defaults.set(quietUntil, forKey: Self.quietBeforeKey)
             defaults.set(fires.addingTimeInterval(Self.quietPeriod).timeIntervalSince1970, forKey: Self.quietUntilKey)
-            post(Self.alertId, title: "Did you hit a spot?", body: "Tap to log a session.", after: Self.dwell)
+            let text = alertText(cache.read()[id], tier: tier)
+            post(Self.alertId, title: text.title, body: text.body, after: Self.dwell, category: Self.alertCategory)
         } else if id.hasPrefix("p"), promptsOn {
             defaults.set(now.timeIntervalSince1970, forKey: Self.enteredPrefix + id)
         }
@@ -220,12 +243,15 @@ final class SpotWatch: NSObject, ObservableObject, CLLocationManagerDelegate {
         return true
     }
 
-    /// The same discreet text at every tier, on the lock screen too.
-    private func post(_ id: String, title: String, body: String, after: TimeInterval?) {
+    /// Posts a notification. Purchase reminders are the same discreet text
+    /// at every tier; alerts use their category, whose hidden-preview text
+    /// is the discreet one.
+    private func post(_ id: String, title: String, body: String, after: TimeInterval?, category: String? = nil) {
         guard let center else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
+        if let category { content.categoryIdentifier = category }
         let trigger = after.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
@@ -236,7 +262,49 @@ final class SpotWatch: NSObject, ObservableObject, CLLocationManagerDelegate {
         if id == Self.promptId { openPurchases = true }
     }
 
+    /// The alert category: with previews hidden ("When Unlocked" or
+    /// "Never" in iOS's notification settings for Terpoir), iOS shows
+    /// "Did you hit a spot?" instead of a name. Registered at launch.
+    static func registerCategory() {
+        let category = UNNotificationCategory(
+            identifier: alertCategory, actions: [], intentIdentifiers: [],
+            hiddenPreviewsBodyPlaceholder: "Did you hit a spot?", options: []
+        )
+        UNUserNotificationCenter.current().setNotificationCategories([category])
+    }
+
+    /// A tier toggle went off: the cache keeps only what's still shown.
+    func tierLowered() {
+        cache.narrow(to: tier)
+    }
+
     // MARK: Toggles
+
+    private static let previewsNote = "On the lock screen, the name shows too unless Show Previews for Terpoir is \"When Unlocked\" or \"Never\" (Settings > Notifications > Terpoir); iOS then shows \"Did you hit a spot?\" instead."
+
+    static let namesToggle = PrivacyToggle(
+        id: "alert_names",
+        title: "Spot names in alerts",
+        does: "\"Notify me\" alerts say which spot you're at, like \"You're at Spot 3\", instead of \"Did you hit a spot?\".",
+        leaves: "Nothing leaves the phone. To show a name while the journal is locked, Terpoir keeps a small list of your spots' names outside the encrypted journal, on this phone only and never in backups.",
+        who: "Anyone who sees your unlocked screen, connected watches, notification history, and Apple's notification summaries. " + previewsNote,
+        undo: "Turn it off here. The names are deleted from that list, and alerts go back to \"Did you hit a spot?\" unless details are on.",
+        defaultOn: false,
+        onAction: {},
+        offAction: { Task { @MainActor in SpotWatch.shared.tierLowered() } }
+    )
+
+    static let detailsToggle = PrivacyToggle(
+        id: "alert_details",
+        title: "Details in alerts",
+        does: "\"Notify me\" alerts show the spot's name and how your sessions there went: the average rating, how many sessions, and the last product.",
+        leaves: "Nothing leaves the phone. Those details join the names in the small list kept outside the encrypted journal, on this phone only and never in backups.",
+        who: "The same as for names: anyone who sees your unlocked screen, connected watches, notification history and Apple's summaries. " + previewsNote,
+        undo: "Turn it off here. The details are deleted from that list; names stay only if \"Spot names in alerts\" is on.",
+        defaultOn: false,
+        onAction: {},
+        offAction: { Task { @MainActor in SpotWatch.shared.tierLowered() } }
+    )
 
     static let notifyToggle = PrivacyToggle(
         id: "notify_spots",
