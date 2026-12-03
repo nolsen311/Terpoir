@@ -37,6 +37,7 @@ struct ProductEditor: View {
     @State private var loggingPurchase = false
     @State private var scanningLabel = false
     @State private var scanningReceipt = false
+    @State private var sharing = false
     @State private var reading = false
     @State private var scanNote: String?
     @State private var catalogStrains: [CatalogStrainData] = []
@@ -158,7 +159,28 @@ struct ProductEditor: View {
                     .disabled(reading)
                 }
             }
+            if id != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { sharing = true } label: { Image(systemName: "square.and.arrow.up") }
+                        .accessibilityLabel("Share")
+                }
+            }
             ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(reading) }
+        }
+        // Shares what's saved, not unsaved edits.
+        .sheet(isPresented: $sharing) {
+            if let id, let product = repo.product(id) {
+                let strainNames = Dictionary(uniqueKeysWithValues: repo.strains().map { ($0.id, $0.data.name) })
+                let terpeneNames = Dictionary(uniqueKeysWithValues: repo.tags(category: "terpene").map { ($0.id, $0.data.name) })
+                NavigationStack {
+                    ShareEntryView(options: productShareOptions(tracking: tracking)) { chosen, _, mark in
+                        productShare(
+                            product, title: displayName(product), strains: product.strains.compactMap { strainNames[$0] },
+                            terpeneNames: terpeneNames, chosen: chosen, mark: mark
+                        )
+                    }
+                }
+            }
         }
         .confirmationDialog("Delete this product?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
