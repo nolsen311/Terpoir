@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Terpoir Authors
 // See LICENSING.md for the additional permission under GPLv3 section 7.
 
+import TerpoirCore
 import XCTest
 @testable import Terpoir
 
@@ -16,6 +17,16 @@ final class ReceiptReviewTests: XCTestCase {
         XCTAssertFalse(ReviewShop.guessed("b").confirmedByUser)
         XCTAssertTrue(ReviewShop.confirmed("b").confirmedByUser)
         XCTAssertTrue(ReviewShop.new("Green Leaf").confirmedByUser)
+    }
+
+    func testALinesPackageReadsAsBought() {
+        XCTAssertEqual(sizeText(PackageSizeData(milli: 3_500, unit: "g", pack: nil, per: nil)), "3.5 g")
+        XCTAssertEqual(sizeText(PackageSizeData(milli: 500, unit: "g", pack: 5, per: "each")), "5 × 0.5 g")
+        XCTAssertEqual(sizeText(PackageSizeData(milli: 100, unit: "mg", pack: 10, per: "total")), "10-pack, 0.1 mg in all")
+        XCTAssertEqual(sizeText(PackageSizeData(milli: nil, unit: nil, pack: 5, per: nil)), "5-pack")
+        XCTAssertNil(lineSize(ItemBreakdownData(
+            name: "GUMMIES", sizeMilli: nil, sizeUnit: nil, form: "edible", strainType: nil, quantity: nil, pack: nil, other: [], subtype: nil
+        )))
     }
 
     func testTheProductsTourRingsThePlusAndShowsOnceUntilReplayed() throws {
