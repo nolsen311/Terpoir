@@ -148,6 +148,19 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.terpoir.tests
         GENERATE_INFOPLIST_FILE: "YES"
 
+  # The App Store screenshots (ios/scripts/store-screenshots.sh), apart
+  # from the tests so they never run with them.
+  TerpoirScreenshots:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [StoreScreenshots]
+    dependencies:
+      - target: Terpoir
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.terpoir.screenshots
+        GENERATE_INFOPLIST_FILE: "YES"
+
 schemes:
   Terpoir:
     build:
@@ -155,3 +168,9 @@ schemes:
         Terpoir: all
     test:
       targets: [TerpoirTests]
+  TerpoirScreenshots:
+    build:
+      targets:
+        Terpoir: all
+    test:
+      targets: [TerpoirScreenshots]
