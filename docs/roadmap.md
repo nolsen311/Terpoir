@@ -761,18 +761,20 @@ logged decision.
       (2026-12-01: sharing a session or a product, as a card or text;
       "Send a report" by email under failures the user can't fix, and a
       crash's summary from MetricKit offered on the next launch.)
-- [ ] P14. Quick capture: widget, Control Center and lock-screen controls,
+- [x] P14. Quick capture: widget, Control Center and lock-screen controls,
       App Shortcuts, and write-only capture while locked.
-      (2026-12-01, in progress: the widget, lock-screen widget and
-      Control Center controls (a widget extension, no App Group), Home
-      Screen quick actions with the Shortcuts toggle. 2026-12-02:
-      write-only capture while locked, reviewed with Keep or Discard after
-      unlock. Left: the voice-assistant toggle with App Shortcuts phrases.)
-- [ ] P15. The rest of the Privacy Center: presets and YOLO Mode,
+      (2026-12-01: the widget, lock-screen widget and Control Center
+      controls (a widget extension, no App Group), Home Screen quick
+      actions with the Shortcuts toggle. 2026-12-02: write-only capture
+      while locked, reviewed with Keep or Discard after unlock. 2026-12-03:
+      App Shortcuts (Siri phrases) left out of both platforms, as voice
+      assistants are, by the maintainer's decision.)
+- [x] P15. The rest of the Privacy Center: presets and YOLO Mode,
       Spotlight, alternate icons, screen capture protections.
-      (2026-12-03, in progress: presets and YOLO Mode with their combined
-      confirmation, "Restore maximum privacy", and the "Screen protection"
-      toggle. Left: Spotlight and the alternate icon.)
+      (2026-12-03: presets and YOLO Mode with their combined confirmation,
+      "Restore maximum privacy", and the "Screen protection" toggle.
+      Spotlight and the alternate icon aren't on Android either, so the
+      maintainer moved both to the backlog for both platforms.)
 - [ ] P16. Store screenshots from the real screens (closes I3).
 
 ## Phase 5: Stretch
@@ -787,6 +789,14 @@ logged decision.
 
 Ideas the maintainer wants kept, to be designed and scheduled later.
 
+- [ ] OS indexing on both platforms (maintainer, 2026-12-03, from I5
+      P15): Spotlight on iOS and AppSearch with dynamic shortcuts on
+      Android, off by default with "names only" or "full text", as
+      `docs/design-decisions.md`, "OS indexing and integrations", decides.
+- [ ] The discreet icon (and name, on Android) on both platforms
+      (maintainer, 2026-12-03, from I5 P15), once there is human-made
+      neutral artwork (`docs/design-decisions.md`, "Discreet icon and
+      name").
 - [ ] iOS builds with Xcode 27 before April 2027, when App Store Connect
       stops accepting builds made with the iOS 26 SDK (warning 90725 on
       0.11.1's upload): select Xcode 27 in `ios.yml` and `ios-release.yml`
