@@ -295,7 +295,7 @@ Making a new note should take one tap from outside the app. Every entry point op
 | Android Quick Settings tiles: "New note" and "New entry" | Off | One swipe from anywhere. One toggle covers both. |
 | Home-screen widget | Off | A "New note" and a "New entry" button and nothing else: no last session, ratings or other journal content. |
 | iOS Control Center / Lock Screen control, Action Button | Off | Same rules as the widget. |
-| Voice assistants (App Actions, App Intents / Siri) | Off | The trigger phrase goes through Google's or Apple's assistant, revealing that Terpoir is used (not note content). Conflicts with "donate no activities", so it sits behind its own toggle and card. |
+| Voice assistants (App Actions, App Intents / Siri) | Left out | **Left out of both platforms (maintainer, 2026-12-03).** The trigger phrase would go through Google's or Apple's assistant, revealing that Terpoir is used. Neither platform can remove registered phrases at runtime (iOS App Shortcuts and Android App Actions are declared in the app), so an off-by-default toggle could only make them do nothing. Considered for iOS: phrases always registered but inert until a "Siri phrases" toggle is on. |
 
 - **Discreet consistency:** every surface follows the discreet name and icon setting ("New note" with the neutral icon) and never shows journal content, so it reveals no more than the app icon already does.
 - **Notification icon (maintainer, 2026-10-14):** notifications use a one-colour silhouette of the app icon (the open journal and its bubbles, `ic_notification`), which shows no more than the app icon already does. When the discreet icon setting exists, notifications follow it and use the neutral glyph.
@@ -314,7 +314,8 @@ Making a new note should take one tap from outside the app. Every entry point op
   - **Platform exception (maintainer, 2026-12-01): the widget and controls have no toggle.** iOS doesn't let an app add or remove widgets or controls; the user places them from the system's galleries, which list every installed one. Placing one is the opt-in, and its gallery description says it shows nothing from the journal. (Android's widget and tile toggles enable and disable them.) Without an App Group the extension can't read a toggle anyway.
   - **Signing:** the extension is signed with its own App Store profile, `APPLE_WIDGETS_PROFILE_BASE64` in the `app-store` environment beside the app's; the release job installs and checks both, and checks that the extension's version and build match the app's.
   - **Write-only capture (2026-12-02):** "New note" from a widget, control or quick action while the journal is locked opens the capture screen instead of the lock screen: speaking (on-device) or typing in the user's default mode, no tags, with "Unlock instead". Save seals the note with the core's `seal_capture` into the journal's `inbox` (Application Support, Complete protection, excluded from backups, as on Android's no-backup inbox), and the screen says it's saved and sealed. Every unlock (`merge_captures`) writes the capture public key and adds sealed notes as standalone notes marked "Added while locked", which the timeline shows with Keep and Discard. Before the journal's first unlock with this version, "New note" asks to unlock first. "New entry" always opens after unlock. Because of Complete protection, capture needs the phone itself unlocked; capture from the phone's lock screen stays a further opt-in.
-  - **Not yet on iOS:** the voice-assistant toggle, and "Attach to an entry" for a note added while locked.
+  - **Voice assistants:** left out of both platforms (see the table above).
+  - **Not yet on iOS:** "Attach to an entry" for a note added while locked.
 - **New entry too (maintainer, 2026-10-16):** every surface also offers "New entry" (a new session), beside "New note": a second dynamic shortcut, hidden with the first by the same Shortcuts setting; a second tile, enabled and disabled by the same Quick Settings toggle; and a second button on the same widget. It launches the app with a "new entry" intent; an entry needs the journal open, so it opens the session editor after the usual unlock (there is no write-only entry). It shows "New entry" with the same neutral icon and nothing from the journal, so the disclosures change only in naming it.
 
 ## Visual design (decided)
@@ -478,7 +479,7 @@ Making a new note should take one tap from outside the app. Every entry point op
   - **Wipe this device:** destroys the local master key, crypto-erasing the journal on this phone; synced encrypted copies remain and can be restored with the recovery key.
   - **Destroy everything:** also deletes synced blobs. Irreversible.
 - **No duress passcode.** Rejected: easily triggered by mistake, and destroying data under legal compulsion can itself be a crime (obstruction, evidence tampering). Panic wipe stays a calm, deliberate action.
-- **Discreet icon and name:**
+- **Discreet icon and name:** not built on either platform; backlogged for both (maintainer, 2026-12-03), waiting on human-made neutral artwork.
   - Android: icon and launcher name can change (e.g. "Journal" with an abstract icon).
   - iOS: icon only; the name stays "Terpoir" (platform limit, stated on the option's card).
   - Neutral alternatives only; never impersonate a real app.
@@ -989,6 +990,7 @@ Scans get better at recognising what the user buys by using what the journal alr
   - **Strain breeder:** strains gain `breeder` (free text, synced, additive: older apps keep it untouched). Shown and edited beside the lineage notes, from the Terpenes step up; the plaintext export's JSON carries it. The fixture generator writes one, and `compat_fixtures.rs` expects it from fixtures whose manifest sets `strain_breeder`.
 
 ## OS indexing and integrations
+- **Not built on either platform; backlogged for both (maintainer, 2026-12-03).** Until then the app indexes nothing and donates no activities.
 - Default: index nothing, donate no activities.
 - Optional toggle with granularity (names only vs full text):
   - Android: dynamic shortcuts and AppSearch on; off-action removes shortcuts and clears search data.
