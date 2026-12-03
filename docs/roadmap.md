@@ -776,6 +776,9 @@ logged decision.
       Spotlight and the alternate icon aren't on Android either, so the
       maintainer moved both to the backlog for both platforms.)
 - [ ] P16. Store screenshots from the real screens (closes I3).
+      (2026-12-03, in progress: `StoreScreenshots` over Android's demo
+      journal, drawn by the iOS workflow run by hand. Left: the first run,
+      and the maintainer's upload to App Store Connect.)
 
 ## Phase 5: Stretch
 
