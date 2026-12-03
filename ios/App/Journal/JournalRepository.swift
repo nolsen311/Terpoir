@@ -133,6 +133,12 @@ final class JournalRepository: ObservableObject {
         try journal.learnReceiptName(product: product, lineText: line, nowMs: now)
     }
 
+    /// Forgets a name a product learned from receipts, at once.
+    func forgetReceiptName(product: String, line: String) throws {
+        defer { revision += 1 }
+        _ = try journal.forgetReceiptName(product: product, lineText: line, nowMs: now)
+    }
+
     /// Keeps a confirmed shop's phone and licence numbers from its receipt.
     func rememberReceiptShop(spot: String, rows: [String]) throws {
         defer { revision += 1 }

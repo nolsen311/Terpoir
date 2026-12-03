@@ -12,6 +12,9 @@ import Vision
 struct PhotoRead {
     var rows: [TextRowData] = []
     var codes: [ScannedCodeData] = []
+    /// The upright photo's size in pixels, the rows' coordinates.
+    var width: Int32 = 0
+    var height: Int32 = 0
 
     /// The rows' text, top to bottom, as the core's parsers read it.
     var text: String { rows.map(\.text).joined(separator: "\n") }
@@ -49,7 +52,7 @@ enum PhotoReader {
             }
             var unique: [ScannedCodeData] = []
             for code in scanned where !unique.contains(where: { $0.code == code.code }) { unique.append(code) }
-            return PhotoRead(rows: groupTextRows(pieces: pieces), codes: unique)
+            return PhotoRead(rows: groupTextRows(pieces: pieces), codes: unique, width: Int32(width), height: Int32(height))
         }.value
     }
 
