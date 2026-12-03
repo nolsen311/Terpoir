@@ -41,6 +41,7 @@ struct SpotEditor: View {
     @State private var fix: CurrentLocation.Fix?
     @State private var locating = false
     @State private var locationProblem: String?
+    @State private var locationReport: Reportable?
     @State private var location: CurrentLocation?
     @State private var searchingPlace = false
     @State private var askSearch = false
@@ -105,6 +106,7 @@ struct SpotEditor: View {
                     .disabled(locating)
                 if locating { Text("Finding your location…").font(.footnote) }
                 if let locationProblem { Text(locationProblem).font(.footnote).foregroundStyle(.red) }
+                if let locationReport { ReportButton(report: locationReport) }
             } header: {
                 Text("Location")
             } footer: {
@@ -201,6 +203,7 @@ struct SpotEditor: View {
         location = manager
         locating = true
         locationProblem = nil
+        locationReport = nil
         Task {
             do {
                 fix = try await manager.get(precise: precise)
@@ -208,6 +211,7 @@ struct SpotEditor: View {
                 locationProblem = "Saving where a spot is needs location while Terpoir is open. You can allow it in Settings."
             } catch {
                 locationProblem = "Couldn't get your location. Try again, or keep the spot as just a name."
+                locationReport = Reportable("location_failed", error: error)
             }
             locating = false
         }

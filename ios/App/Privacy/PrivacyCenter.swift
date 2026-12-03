@@ -100,6 +100,8 @@ final class TerpoirAppDelegate: NSObject, UIApplicationDelegate {
         // location manager has to exist to receive them.
         _ = SpotWatch.shared
         SpotWatch.registerCategory()
+        // Crash diagnostics from iOS, kept for a report the user can send.
+        CrashReports.shared.start()
         return true
     }
 

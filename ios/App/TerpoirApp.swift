@@ -25,6 +25,7 @@ struct TerpoirApp: App {
         WindowGroup {
             RootView()
                 .autocorrectionDisabled(noAutocorrect)
+                .modifier(CrashReportPrompt())
         }
     }
 }

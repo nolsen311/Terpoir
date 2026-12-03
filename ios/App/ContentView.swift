@@ -19,6 +19,8 @@ struct RootView: View {
     /// The new journal's recovery key, in memory until it's backed up.
     @State private var recoveryKey: String?
     @State private var error: String?
+    /// A report offered under `error`, for failures the user can't fix.
+    @State private var report: Reportable?
     /// Bumped when a flag changes, so the step is worked out again.
     @State private var flagChanges = 0
     @State private var captured = UIScreen.main.isCaptured
@@ -71,9 +73,9 @@ struct RootView: View {
                 flagChanges += 1
             }
         case .create where restoring:
-            RestoreView(onRestore: restore) { restoring = false }
+            RestoreView(onRestore: restore, report: report) { restoring = false }
         case .create:
-            CreateView(onCreate: create, onRestore: { error = nil; restoring = true }, error: error)
+            CreateView(onCreate: create, onRestore: { error = nil; report = nil; restoring = true }, error: error, report: report)
         case .backup where session.isUnlocked:
             BackupView(recoveryKey: recoveryKey, check: session.checkRecoveryKey) {
                 flags.backupPending = false
@@ -84,13 +86,14 @@ struct RootView: View {
             if case let .unlocked(journal) = session.state {
                 JournalHome(journal: journal, onLock: session.lock, masterWrappedByRecovery: session.masterWrappedByRecovery)
             } else {
-                LockView(error: error, onUnlock: unlock)
+                LockView(error: error, report: report, onUnlock: unlock)
             }
         }
     }
 
     private func create() {
         error = nil
+        report = nil
         do {
             recoveryKey = try session.create(protection: .userPresence)
             flags.backupPending = true
@@ -101,6 +104,7 @@ struct RootView: View {
         } catch {
             session.reset()
             self.error = "The journal couldn't be created. Nothing was kept; try again."
+            report = Reportable("journal_create_failed", error: error)
         }
     }
 
@@ -122,12 +126,14 @@ struct RootView: View {
         } catch MasterKeyVault.VaultError.noPasscode {
             return "Set up a passcode on this iPhone first. Terpoir uses it to protect your journal."
         } catch {
+            report = Reportable("restore_failed", error: error)
             return "The journal couldn't be restored. Nothing was kept; try again."
         }
     }
 
     private func unlock() {
         error = nil
+        report = nil
         let context = LAContext()
         context.localizedReason = "Unlock your journal"
         Task {
@@ -135,6 +141,7 @@ struct RootView: View {
                 try await session.unlock(context: context)
             } catch {
                 self.error = "The journal couldn't be opened. Nothing was changed; try again."
+                report = Reportable("unlock_failed", error: error)
             }
         }
     }

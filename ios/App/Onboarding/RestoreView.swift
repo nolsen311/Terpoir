@@ -10,6 +10,8 @@ import UniformTypeIdentifiers
 /// restore screen): pick the file, type its recovery key.
 struct RestoreView: View {
     let onRestore: (_ recoveryKey: String, _ archive: ExportArchive) -> String?
+    /// A report for a restore that failed for no reason the user can fix.
+    var report: Reportable?
     let onBack: () -> Void
 
     @State private var archive: ExportArchive?
@@ -43,6 +45,7 @@ struct RestoreView: View {
                 }
                 if let error {
                     Text(error).foregroundStyle(.red)
+                    if let report { ReportButton(report: report) }
                 }
                 Button("Back", action: onBack)
             }
