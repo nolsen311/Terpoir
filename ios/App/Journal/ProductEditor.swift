@@ -111,6 +111,20 @@ struct ProductEditor: View {
                     .onDelete { identifiers.remove(atOffsets: $0) }
                 }
             }
+            // Names learned from receipts, each forgotten at once.
+            if let id, let learned = loaded?.receiptNames, !learned.isEmpty {
+                Section("Seen on receipts as") {
+                    ForEach(learned, id: \.self) { text in
+                        HStack {
+                            Text(text).font(.footnote.monospaced())
+                            Spacer()
+                            Button("Forget", role: .destructive) { forget(text, product: id) }
+                                .buttonStyle(.borderless).font(.footnote)
+                                .accessibilityLabel("Forget \(text)")
+                        }
+                    }
+                }
+            }
             if let error {
                 Text(error).foregroundStyle(.red)
             }
@@ -241,6 +255,15 @@ struct ProductEditor: View {
         batch = product.batch ?? ""
         packageDay = product.packageDateDay
         identifiers = product.identifiers
+    }
+
+    private func forget(_ text: String, product: String) {
+        do {
+            try repo.forgetReceiptName(product: product, line: text)
+            loaded?.receiptNames.removeAll { $0 == text }
+        } catch {
+            self.error = "That name couldn't be forgotten. Try again."
+        }
     }
 
     private func addStrain(_ strainName: String) {
