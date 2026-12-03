@@ -21,6 +21,7 @@ struct SessionEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var loaded: SessionData?
+    @State private var sharing = false
     @State private var when = Date()
     @State private var product = ""
     @State private var method = ""
@@ -219,7 +220,26 @@ struct SessionEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            if id != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { sharing = true } label: { Image(systemName: "square.and.arrow.up") }
+                        .accessibilityLabel("Share")
+                }
+            }
             ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
+        }
+        // Shares what's saved, not unsaved edits.
+        .sheet(isPresented: $sharing) {
+            if let id, let source = shareSource(id) {
+                let tracking = repo.tracking()
+                let symptomsOn = PrivacySettings().isOn(JournalToggles.symptoms)
+                NavigationStack {
+                    ShareEntryView(
+                        options: sessionShareOptions(source.session, symptomsOn: symptomsOn, tracking: tracking),
+                        dateChoice: true
+                    ) { chosen, date, mark in sessionShare(source, chosen: chosen, date: date, mark: mark) }
+                }
+            }
         }
         .confirmationDialog("Delete this session?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -390,6 +410,29 @@ struct SessionEditor: View {
         let added = symptoms.keys.filter { !savedOrder.contains($0) }.sorted { "\($0)" < "\($1)" }
         session.symptoms = (savedOrder + added).map { SymptomData(tag: $0, result: symptoms[$0] ?? "not_rated") }
         return session
+    }
+
+    /// What a share of the saved session draws on.
+    private func shareSource(_ id: String) -> SessionShareSource? {
+        guard let session = repo.session(id) else { return nil }
+        let names = CatalogNames(repo)
+        let productIds = Array(NSOrderedSet(array: session.lines.compactMap(\.product))) as? [String] ?? []
+        let products = productIds.compactMap { repo.product($0) }
+        let strainNames = Dictionary(uniqueKeysWithValues: repo.strains().map { ($0.id, $0.data.name) })
+        let strainIds = Array(NSOrderedSet(array: products.flatMap(\.strains))) as? [String] ?? []
+        return SessionShareSource(
+            session: session,
+            products: products.map { product in
+                let title = names.title(product)
+                return [title.brand, title.title].filter { !$0.isEmpty }.joined(separator: " ")
+            },
+            strains: strainIds.compactMap { strainNames[$0] },
+            effectNames: Dictionary(uniqueKeysWithValues: repo.tags(category: "effect").map { ($0.id, $0.data.name) }),
+            spot: session.spot.flatMap { spot in repo.spots().first { $0.id == spot }?.data.name },
+            notes: repo.sessionNotes(id).map(\.data.text),
+            symptomNames: Dictionary(uniqueKeysWithValues: repo.tags(category: "symptom").map { ($0.id, $0.data.name) }),
+            showDose: repo.tracking().shows(.dose)
+        )
     }
 
     static func amount(_ milli: Int64) -> String {
