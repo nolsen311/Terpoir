@@ -3,6 +3,7 @@
 // See LICENSING.md for the additional permission under GPLv3 section 7.
 
 import SwiftUI
+import UIKit
 import TerpoirCore
 
 /// One line of a receipt being reviewed.
@@ -22,6 +23,34 @@ struct ReviewLine: Identifiable {
     /// A new product, made on Save with this name.
     var newProduct = false
     var suggestions: [ScanSuggestion] = []
+    /// The package bought, from the line's text: amount, pack, each or in all.
+    var size: PackageSizeData?
+}
+
+/// A line's package from the core's breakdown of its text, with whether the
+/// amount is each piece's or the pack's (`package_amount_per`).
+func lineSize(_ breakdown: ItemBreakdownData) -> PackageSizeData? {
+    guard breakdown.sizeMilli != nil || breakdown.pack != nil else { return nil }
+    var size = PackageSizeData(
+        milli: breakdown.sizeMilli, unit: breakdown.sizeMilli == nil ? nil : breakdown.sizeUnit, pack: breakdown.pack, per: nil
+    )
+    size.per = packageAmountPer(size: size, form: breakdown.form)
+    return size
+}
+
+/// "3.5 g", "5 × 0.5 g", "5 × 0.5 g in all", "5-pack".
+func sizeText(_ size: PackageSizeData) -> String {
+    let amount = size.milli.map { "\(milliText($0)) \(size.unit ?? "")".trimmingCharacters(in: .whitespaces) }
+    switch (size.pack, amount) {
+    case let (pack?, amount?) where pack > 1:
+        return size.per == "total" ? "\(pack)-pack, \(amount) in all" : "\(pack) × \(amount)"
+    case let (pack?, nil):
+        return "\(pack)-pack"
+    case let (_, amount?):
+        return amount
+    default:
+        return ""
+    }
 }
 
 /// How the receipt's shop stands: recognised, guessed, or unknown.
@@ -59,6 +88,7 @@ func reviewLines(_ scan: ReceiptRowsScan, rows: [TextRowData], repo: JournalRepo
             text: text.isEmpty ? item.name : text, name: item.name, quantity: item.quantity,
             priceMinor: item.priceMinor, rows: item.rows
         )
+        line.size = lineSize(item.breakdown)
         suggest(&line, repo: repo, spot: spot)
         return line
     }
@@ -84,7 +114,18 @@ private func suggest(_ line: inout ReviewLine, repo: JournalRepository, spot: St
 struct ReceiptReview: View {
     @ObservedObject var repo: JournalRepository
     let read: PhotoRead
+    /// The first photo, in memory only, for the boxes on its rows.
+    var photo: UIImage?
     let onDone: () -> Void
+
+    /// The receipt's rows: the first photo's, or both photos' once joined.
+    @State private var rows: [TextRowData] = []
+    @State private var showingPhoto = false
+    @State private var pickingShop = false
+    @State private var cutOff = false
+    @State private var shootingRest = false
+    @State private var joining = false
+    @State private var joinProblem: String?
 
     @State private var started = false
     @State private var scan: ReceiptRowsScan?
@@ -123,6 +164,16 @@ struct ReceiptReview: View {
                 Text("Untick anything that isn't a product. Each ticked line needs a product from your shelf or a new one.")
             }
             Section {
+                if cutOff {
+                    Text("The receipt seems to run off the bottom of the photo.").font(.footnote)
+                    Button("Add a photo of the rest") { shootingRest = true }
+                        .disabled(joining || !CameraCapture.available)
+                }
+                if joining { Text("Joining the photos…").font(.footnote) }
+                if let joinProblem { Text(joinProblem).font(.footnote).foregroundStyle(.red) }
+                if photo != nil {
+                    Button("Show the receipt") { showingPhoto = true }
+                }
                 Button("Missing a line?") { missing = true }
             }
             if let error { Text(error).foregroundStyle(.red) }
@@ -135,6 +186,16 @@ struct ReceiptReview: View {
         }
         .sheet(isPresented: $missing) {
             NavigationStack { missingLines }
+        }
+        .sheet(isPresented: $showingPhoto) {
+            NavigationStack { photoView }
+        }
+        .fullScreenCover(isPresented: $shootingRest) {
+            CameraCapture { second in
+                shootingRest = false
+                if let second { joinRest(second) }
+            }
+            .ignoresSafeArea()
         }
         .onAppear(perform: start)
     }
@@ -212,7 +273,23 @@ struct ReceiptReview: View {
                 VStack(alignment: .leading) {
                     Text(value.text).font(.subheadline.monospaced())
                     if value.quantity > 1 { Text("× \(value.quantity)").font(.caption) }
+                    if let size = value.size, !sizeText(size).isEmpty {
+                        Text(sizeText(size)).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
+                // Wrapped names: join with the next line, or split back.
+                Menu {
+                    if value.id != lines.last?.id {
+                        Button("Join with next line") { joinWithNext(value.id) }
+                    }
+                    if value.rows.count > 1 {
+                        Button("Split here") { split(value.id) }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel("Line options")
+                .disabled(value.id == lines.last?.id && value.rows.count < 2)
                 Spacer()
                 if prices, let price = value.priceMinor {
                     Text(formatPrice(price, currencyCode: currency)).font(.subheadline)
@@ -269,15 +346,12 @@ struct ReceiptReview: View {
     /// Rows no line came from, to add one by tapping it.
     private var missingLines: some View {
         let used = Set(lines.flatMap(\.rows))
-        let rows = Array(read.rows.enumerated()).filter { !used.contains(UInt32($0.offset)) }
-        return List(rows, id: \.offset) { pair in
+        let unused = Array(rows.enumerated()).filter { !used.contains(UInt32($0.offset)) }
+        return List(unused, id: \.offset) { pair in
             let index = pair.offset
             let row = pair.element
             Button(row.text) {
-                let parsed = parseReceiptLine(line: row.text)
-                var line = ReviewLine(text: row.text, name: parsed.name, quantity: parsed.quantity, priceMinor: parsed.priceMinor, rows: [UInt32(index)])
-                suggest(&line, repo: repo, spot: shop.spot)
-                lines.append(line)
+                addLine(row: index)
                 missing = false
             }
             .foregroundStyle(.primary)
@@ -288,17 +362,158 @@ struct ReceiptReview: View {
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { missing = false } } }
     }
 
+    /// Adds a line the user picked from a row; nothing in it is filtered.
+    private func addLine(row index: Int) {
+        guard index < rows.count else { return }
+        let text = rows[index].text
+        let parsed = parseReceiptLine(line: text)
+        var line = ReviewLine(text: text, name: parsed.name, quantity: parsed.quantity, priceMinor: parsed.priceMinor, rows: [UInt32(index)])
+        line.size = lineSize(describeReceiptItem(text: text))
+        suggest(&line, repo: repo, spot: shop.spot)
+        lines.append(line)
+    }
+
+    // MARK: Wrapped lines
+
+    /// "Join with next line" and "Split here": the lines' rows regrouped and
+    /// read again by the core (`parse_receipt_row_groups`). A line keeps its
+    /// tick and product when its first row still starts a line.
+    private func regroup(_ groups: [[UInt32]]) {
+        let before = Dictionary(lines.compactMap { line in line.rows.first.map { ($0, line) } }, uniquingKeysWith: { a, _ in a })
+        let scanned = parseReceiptRowGroups(rows: rows, groups: groups)
+        lines = reviewLines(scanned, rows: rows, repo: repo, spot: shop.spot).map { line in
+            guard let first = line.rows.first, let old = before[first], old.rows == line.rows else { return line }
+            var kept = line
+            kept.included = old.included
+            if old.product != nil || old.newProduct {
+                kept.product = old.product
+                kept.matched = old.matched
+                kept.newProduct = old.newProduct
+            }
+            return kept
+        }
+    }
+
+    private func joinWithNext(_ id: UUID) {
+        guard let index = lines.firstIndex(where: { $0.id == id }), index + 1 < lines.count else { return }
+        var groups = lines.map(\.rows)
+        groups[index] += groups.remove(at: index + 1)
+        regroup(groups)
+    }
+
+    private func split(_ id: UUID) {
+        guard let index = lines.firstIndex(where: { $0.id == id }), lines[index].rows.count > 1 else { return }
+        var groups = lines.map(\.rows)
+        let parts = groups.remove(at: index).map { [$0] }
+        groups.insert(contentsOf: parts, at: index)
+        regroup(groups)
+    }
+
+    // MARK: The photo
+
+    /// The receipt with a box on each row: tap one to add it as a line, or,
+    /// picking the shop, to name the shop from it.
+    private var photoView: some View {
+        let used = Set(lines.flatMap(\.rows))
+        return VStack(spacing: 8) {
+            Picker("Tapping a row", selection: $pickingShop) {
+                Text("Adds a missing line").tag(false)
+                Text("Names the shop").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            if let photo, read.width > 0, read.height > 0 {
+                GeometryReader { geo in
+                    let scale = min(geo.size.width / CGFloat(read.width), geo.size.height / CGFloat(read.height))
+                    ZStack(alignment: .topLeading) {
+                        Image(uiImage: photo)
+                            .resizable()
+                            .frame(width: CGFloat(read.width) * scale, height: CGFloat(read.height) * scale)
+                        ForEach(Array(rows.enumerated()), id: \.offset) { pair in
+                            let row = pair.element
+                            // Rows from a second photo lie below the first.
+                            if row.bottom <= read.height {
+                                Rectangle()
+                                    .stroke(used.contains(UInt32(pair.offset)) ? Color.green : Color.orange, lineWidth: 2)
+                                    .contentShape(Rectangle())
+                                    .frame(width: CGFloat(row.right - row.left) * scale, height: CGFloat(row.bottom - row.top) * scale)
+                                    .offset(x: CGFloat(row.left) * scale, y: CGFloat(row.top) * scale)
+                                    .onTapGesture { tapRow(pair.offset, used: used) }
+                                    .accessibilityLabel(row.text)
+                                    .accessibilityAddTraits(.isButton)
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Green rows are lines already; orange ones aren't.").font(.footnote).foregroundStyle(.secondary)
+        }
+        .navigationTitle("The receipt")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingPhoto = false } } }
+    }
+
+    private func tapRow(_ index: Int, used: Set<UInt32>) {
+        if pickingShop {
+            let name = rows[index].text.trimmingCharacters(in: .whitespaces)
+            if let spot = repo.spots().first(where: { $0.data.name.caseInsensitiveCompare(name) == .orderedSame })?.id {
+                shop = .confirmed(spot)
+            } else if !name.isEmpty {
+                shop = .new(name)
+            }
+            showingPhoto = false
+        } else if !used.contains(UInt32(index)) {
+            addLine(row: index)
+        }
+    }
+
+    // MARK: A long receipt's second photo
+
+    private func joinRest(_ second: UIImage) {
+        joining = true
+        joinProblem = nil
+        Task {
+            let rest = await PhotoReader.read(second)
+            joining = false
+            guard let joined = joinReceiptPhotos(first: rows, second: rest.rows) else {
+                joinProblem = "Those photos don't overlap. Take the second so it shows the last few lines of the first again."
+                return
+            }
+            rows = joined.rows
+            cutOff = false
+            let scanned = parseReceiptRows(rows: rows)
+            scan = scanned
+            // Lines the user already ticked or linked keep that.
+            let before = Dictionary(lines.map { ($0.text, $0) }, uniquingKeysWith: { a, _ in a })
+            lines = reviewLines(scanned, rows: rows, repo: repo, spot: shop.spot).map { line in
+                guard let old = before[line.text] else { return line }
+                var kept = line
+                kept.included = old.included
+                if old.product != nil || old.newProduct {
+                    kept.product = old.product
+                    kept.matched = old.matched
+                    kept.newProduct = old.newProduct
+                }
+                return kept
+            }
+        }
+    }
+
     // MARK: Reading and saving
 
     private func start() {
         guard !started else { return }
         started = true
-        let scanned = parseReceiptRows(rows: read.rows)
+        rows = read.rows
+        if read.width > 0, read.height > 0 {
+            cutOff = receiptCutOff(rows: rows, width: read.width, height: read.height).bottom
+        }
+        let scanned = parseReceiptRows(rows: rows)
         scan = scanned
         if let day = scanned.dateDay {
             when = Date(timeIntervalSince1970: Double(day) * 86_400 + 12 * 3_600)
         }
-        if let found = repo.matchReceiptShop(rows: read.rows.map(\.text)) {
+        if let found = repo.matchReceiptShop(rows: rows.map(\.text)) {
             if let spot = found.spot {
                 shop = found.strong ? .recognised(spot) : .guessed(spot)
             }
@@ -307,7 +522,7 @@ struct ReceiptReview: View {
             shopName = scanned.shop ?? ""
         }
         if shop == .none, !shopName.isEmpty { newShop = shopName }
-        lines = reviewLines(scanned, rows: read.rows, repo: repo, spot: shop.spot)
+        lines = reviewLines(scanned, rows: rows, repo: repo, spot: shop.spot)
     }
 
     /// Suggestions follow the shop: what's bought there ranks higher.
@@ -348,7 +563,7 @@ struct ReceiptReview: View {
                 purchaseLines.append(PurchaseLineData(
                     lineId: nil, product: product, batch: nil,
                     priceMinorUnits: price, priceCurrency: price == nil ? nil : currency,
-                    quantity: max(line.quantity, 1)
+                    size: line.size, quantity: max(line.quantity, 1)
                 ))
                 learned.append((product, line.text))
             }
@@ -362,7 +577,7 @@ struct ReceiptReview: View {
             // What the user confirmed teaches the journal; a refused name
             // doesn't stop the save.
             if let spot, shop.confirmedByUser {
-                try? repo.rememberReceiptShop(spot: spot, rows: read.rows.map(\.text))
+                try? repo.rememberReceiptShop(spot: spot, rows: rows.map(\.text))
             }
             for (product, text) in learned {
                 try? repo.learnReceiptName(product: product, line: text)
@@ -380,13 +595,14 @@ struct ReceiptScanFlow: View {
     @ObservedObject var repo: JournalRepository
     let onDone: () -> Void
     @State private var read: PhotoRead?
+    @State private var photo: UIImage?
     @State private var reading = false
     @State private var shooting = true
 
     var body: some View {
         Group {
             if let read {
-                NavigationStack { ReceiptReview(repo: repo, read: read, onDone: onDone) }
+                NavigationStack { ReceiptReview(repo: repo, read: read, photo: photo, onDone: onDone) }
             } else if reading {
                 ProgressView("Reading the receipt…")
             } else if !CameraCapture.available {
@@ -407,6 +623,7 @@ struct ReceiptScanFlow: View {
                 }
                 reading = true
                 Task {
+                    self.photo = photo
                     read = await PhotoReader.read(photo)
                     reading = false
                 }
