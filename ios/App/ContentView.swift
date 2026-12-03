@@ -13,6 +13,8 @@ import UIKit
 /// nothing of it shows in the app switcher or a screen recording.
 struct RootView: View {
     @StateObject private var session = JournalSession()
+    /// "New note" or "New entry" from a widget, control or quick action.
+    @ObservedObject private var capture = CaptureRequests.shared
     @Environment(\.scenePhase) private var phase
     private let flags = OnboardingFlags()
 
@@ -88,6 +90,13 @@ struct RootView: View {
         case .backup, .done:
             if case let .unlocked(journal) = session.state {
                 JournalHome(journal: journal, onLock: session.lock, masterWrappedByRecovery: session.masterWrappedByRecovery)
+            } else if capture.pending == .note, session.captureReady {
+                // "New note" while locked: written without unlocking, sealed.
+                LockedCaptureView(
+                    onSeal: { try session.seal($0) },
+                    onUnlock: { capture.pending = .note; unlock() },
+                    onDone: { capture.pending = nil }
+                )
             } else {
                 LockView(error: error, report: report, onUnlock: unlock)
             }

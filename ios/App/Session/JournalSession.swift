@@ -157,6 +157,31 @@ final class JournalSession: ObservableObject {
         // As on Android: records a newer app synced join once this version
         // can read them. A failure must not keep the journal locked.
         _ = try? journal.applyPendingRecords(nowMs: now)
+        // Write-only capture: gives the inbox the capture public key and
+        // adds notes sealed while locked, marked for the user to keep or
+        // discard. A failure leaves them sealed for the next unlock.
+        try? FileManager.default.createDirectory(
+            at: files.inbox, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.complete]
+        )
+        _ = try? journal.mergeCaptures(inboxDir: files.inbox.path, nowMs: now)
         state = .unlocked(journal)
+    }
+
+    /// Whether a note can be written while locked: the journal has been
+    /// unlocked once since write-only capture arrived.
+    var captureReady: Bool {
+        if case .noJournal = state { return false }
+        return TerpoirCore.captureReady(inboxDir: files.inbox.path)
+    }
+
+    /// Seals a note into the inbox without unlocking; nobody can read it on
+    /// this phone until the journal is unlocked.
+    func seal(_ text: String, at date: Date = Date()) throws {
+        let time = LocalTimeData(
+            unixMs: Int64(date.timeIntervalSince1970 * 1000),
+            utcOffsetMin: Int16(TimeZone.current.secondsFromGMT(for: date) / 60)
+        )
+        try sealCapture(inboxDir: files.inbox.path, text: text, at: time)
     }
 }
