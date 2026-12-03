@@ -758,6 +758,8 @@ logged decision.
       background; Android's write and probe rules and `terpoir.key`.
       Restoring a new device from a folder comes later.)
 - [ ] P13. Share cards and problem reports.
+      (2026-12-01, in progress: sharing a session or a product, as a
+      card or text. Left: problem reports.)
 - [ ] P14. Quick capture: widget, Control Center and lock-screen controls,
       App Shortcuts, and write-only capture while locked.
       (2026-12-01, in progress: the widget, lock-screen widget and
