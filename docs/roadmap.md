@@ -770,6 +770,9 @@ logged decision.
       unlock. Left: the voice-assistant toggle with App Shortcuts phrases.)
 - [ ] P15. The rest of the Privacy Center: presets and YOLO Mode,
       Spotlight, alternate icons, screen capture protections.
+      (2026-12-03, in progress: presets and YOLO Mode with their combined
+      confirmation, "Restore maximum privacy", and the "Screen protection"
+      toggle. Left: Spotlight and the alternate icon.)
 - [ ] P16. Store screenshots from the real screens (closes I3).
 
 ## Phase 5: Stretch

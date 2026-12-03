@@ -26,6 +26,7 @@ struct RootView: View {
     /// Bumped when a flag changes, so the step is worked out again.
     @State private var flagChanges = 0
     @State private var captured = UIScreen.main.isCaptured
+    @AppStorage(ScreenProtection.key) private var screenProtection = true
     @State private var restoring = false
     /// When the app went to the background, on AutoLockPolicy's clock.
     @State private var backgroundedAt: UInt64?
@@ -34,7 +35,9 @@ struct RootView: View {
     var body: some View {
         ZStack {
             content
-            if phase != .active || captured {
+            // The app switcher is always covered; recording, mirroring and
+            // AirPlay only while "Screen protection" is on (the default).
+            if phase != .active || (captured && screenProtection) {
                 PrivacyCover()
             }
         }

@@ -155,9 +155,25 @@ struct PrivacyCenterView: View {
     @State private var states: [String: Bool] = [:]
     @State private var askingSymptomsOff = false
     @State private var error: String?
+    @State private var switching: PrivacyPreset?
 
     var body: some View {
         Form {
+            // The status, the presets and "Restore maximum privacy" first.
+            Section {
+                let current = PrivacyPresets.current(isOn: isOn)
+                Text("Preset: \(current?.name ?? "Custom")").font(.headline)
+                ForEach(PrivacyPresets.all) { preset in
+                    Button(preset.name) { switching = preset }
+                        .disabled(current?.id == preset.id)
+                }
+                Button("Restore maximum privacy") { apply(PrivacyPresets.mostPrivate) }
+                    .disabled(current?.id == PrivacyPresets.mostPrivate.id)
+            } header: {
+                Text("Privacy")
+            } footer: {
+                Text("A preset sets several toggles at once. Each one below can still be changed on its own.")
+            }
             Section {
                 Text("Keyboards see everything you type before Terpoir encrypts it. Third-party keyboards can record and send what you type if you gave them Full Access, and Apple's keyboard learns new words, which can sync through iCloud.")
                     .font(.footnote)
@@ -171,27 +187,13 @@ struct PrivacyCenterView: View {
                 set(VoiceSettings.toggle, on)
             }
             ToggleCard(toggle: WebLookup.toggle, isOn: isOn(WebLookup.toggle), header: "Catalogs") { on in
-                set(WebLookup.toggle, on)
-                if !on {
-                    do {
-                        try repo.forgetLookupSites()
-                    } catch {
-                        self.error = "The saved sites couldn't be deleted. Turn it on and off again to retry."
-                    }
-                }
+                change(WebLookup.toggle, on)
             }
             if isOn(WebLookup.toggle) {
                 NavigationLink("Edit lookup sites…") { LookupSitesView(repo: repo) }
             }
             ToggleCard(toggle: InsightsToggle.toggle, isOn: isOn(InsightsToggle.toggle), header: "Insights") { on in
-                set(InsightsToggle.toggle, on)
-                if !on {
-                    do {
-                        try repo.forgetInsightFeedback()
-                    } catch {
-                        self.error = "What you dismissed couldn't be forgotten. Turn it on and off again to retry."
-                    }
-                }
+                change(InsightsToggle.toggle, on)
             }
             ToggleCard(toggle: ShowNearby.toggle, isOn: isOn(ShowNearby.toggle), header: "Location") { on in
                 set(ShowNearby.toggle, on)
@@ -229,6 +231,9 @@ struct PrivacyCenterView: View {
             ToggleCard(toggle: QuickActions.toggle, isOn: isOn(QuickActions.toggle), header: "Shortcuts") { on in
                 set(QuickActions.toggle, on)
             }
+            ToggleCard(toggle: ScreenProtection.toggle, isOn: isOn(ScreenProtection.toggle), header: "Device security") { on in
+                set(ScreenProtection.toggle, on)
+            }
             ToggleCard(toggle: JournalToggles.symptoms, isOn: isOn(JournalToggles.symptoms), header: "Journal") { on in
                 if on { set(JournalToggles.symptoms, true) } else { askingSymptomsOff = true }
             }
@@ -237,6 +242,14 @@ struct PrivacyCenterView: View {
             }
         }
         .navigationTitle("Privacy Center")
+        .sheet(item: $switching) { preset in
+            NavigationStack {
+                PresetConfirmation(preset: preset, isOn: isOn) {
+                    apply(preset)
+                    switching = nil
+                }
+            }
+        }
         .confirmationDialog(
             "Keep the symptoms you've recorded, hidden until you turn this on again, or delete them from every session?",
             isPresented: $askingSymptomsOff,
@@ -260,6 +273,71 @@ struct PrivacyCenterView: View {
     private func set(_ toggle: PrivacyToggle, _ on: Bool) {
         settings.set(toggle, on: on)
         states[toggle.id] = on
+    }
+
+    /// Sets a toggle, with the off-actions that need the journal.
+    private func change(_ toggle: PrivacyToggle, _ on: Bool) {
+        set(toggle, on)
+        guard !on else { return }
+        do {
+            if toggle.id == WebLookup.toggle.id { try repo.forgetLookupSites() }
+            if toggle.id == InsightsToggle.toggle.id { try repo.forgetInsightFeedback() }
+        } catch {
+            self.error = "Something couldn't be cleaned up. Turn \(toggle.title) on and off again to retry."
+        }
+    }
+
+    /// Runs every preset toggle's own action for the preset's state,
+    /// including toggles already there, so a cleanup interrupted earlier
+    /// still finishes; then its extras.
+    private func apply(_ preset: PrivacyPreset) {
+        for toggle in PrivacyPresets.toggles {
+            change(toggle, preset.wants(toggle))
+        }
+        if preset.id == PrivacyPresets.yolo.id {
+            for point in DataPoint.allCases { try? repo.setTracked(point, true) }
+            try? repo.setStrainDetail(.terpenes)
+        }
+    }
+}
+
+/// One combined confirmation, as on Android: every toggle a preset turns
+/// on or off, with the card of each one it relaxes.
+private struct PresetConfirmation: View {
+    let preset: PrivacyPreset
+    let isOn: (PrivacyToggle) -> Bool
+    let onApply: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let changes = PrivacyPresets.changes(to: preset, isOn: isOn)
+        Form {
+            Text(preset.does).font(.footnote)
+            if changes.on.isEmpty, changes.off.isEmpty {
+                Text("Already set: nothing changes.")
+            }
+            ForEach(changes.on + changes.off) { toggle in
+                let turnsOn = preset.wants(toggle)
+                Section(turnsOn ? "Turns on: \(toggle.title)" : "Turns off: \(toggle.title)") {
+                    // A relaxed protection shows its whole card first.
+                    if turnsOn != toggle.defaultOn {
+                        Text(toggle.does).font(.footnote)
+                        CardLine(label: "What leaves the phone", text: toggle.leaves)
+                        CardLine(label: "Who can see it", text: toggle.who)
+                        CardLine(label: "To undo", text: toggle.undo)
+                    }
+                }
+            }
+            if !preset.extras.isEmpty {
+                Text("Also sets: \(preset.extras.joined(separator: ", "))").font(.footnote)
+            }
+        }
+        .navigationTitle("Switch to \(preset.name)?")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Switch", action: onApply) }
+        }
     }
 }
 
