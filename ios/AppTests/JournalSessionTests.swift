@@ -54,6 +54,29 @@ final class JournalSessionTests: XCTestCase {
         XCTAssertEqual(try journal(again).getBrand(id: id), BrandData(name: "Acme"))
     }
 
+    func testANoteWrittenWhileLockedJoinsAtUnlockMarkedForReview() async throws {
+        let session = JournalSession(files: files, vault: vault)
+        _ = try session.create(protection: .unprotectedForTests)
+        session.lock()
+        // Unlocked once, so the inbox has the capture key.
+        XCTAssertTrue(session.captureReady)
+        try session.seal("Felt calm after the walk")
+        // Sealed: nothing in the inbox reads as the note.
+        let sealed = try FileManager.default.contentsOfDirectory(at: files.inbox, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension != "pub" }
+        XCTAssertEqual(sealed.count, 1)
+        XCTAssertNil(try Data(contentsOf: sealed[0]).range(of: Data("calm".utf8)))
+        try await session.unlock(context: LAContext())
+        let notes = try journal(session).lockedCaptures()
+        XCTAssertEqual(notes.count, 1)
+        XCTAssertEqual(try journal(session).getSnippet(id: notes[0])?.text, "Felt calm after the walk")
+        XCTAssertEqual(try journal(session).getSnippet(id: notes[0])?.addedWhileLocked, true)
+    }
+
+    func testANewJournalCantTakeLockedNotesBeforeItExists() {
+        XCTAssertFalse(JournalSession(files: files, vault: vault).captureReady)
+    }
+
     func testTheRecoveryKeyIsCheckedNotStored() throws {
         let session = JournalSession(files: files, vault: vault)
         let recoveryKey = try session.create(protection: .unprotectedForTests)

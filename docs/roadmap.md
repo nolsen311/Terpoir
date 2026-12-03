@@ -765,9 +765,9 @@ logged decision.
       App Shortcuts, and write-only capture while locked.
       (2026-12-01, in progress: the widget, lock-screen widget and
       Control Center controls (a widget extension, no App Group), Home
-      Screen quick actions with the Shortcuts toggle. Left: write-only
-      capture while locked, and the voice-assistant toggle with App
-      Shortcuts phrases.)
+      Screen quick actions with the Shortcuts toggle. 2026-12-02:
+      write-only capture while locked, reviewed with Keep or Discard after
+      unlock. Left: the voice-assistant toggle with App Shortcuts phrases.)
 - [ ] P15. The rest of the Privacy Center: presets and YOLO Mode,
       Spotlight, alternate icons, screen capture protections.
 - [ ] P16. Store screenshots from the real screens (closes I3).

@@ -220,6 +220,23 @@ struct SessionsList: View {
                         NoteRow(note: entry.data)
                     }
                     .foregroundStyle(.primary)
+                    // A note written while the journal was locked: someone
+                    // holding the phone could have added it, so it's kept
+                    // or discarded by the user (as on Android).
+                    if entry.data.addedWhileLocked {
+                        HStack {
+                            Text("Added while locked").font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Keep") {
+                                var kept = entry.data
+                                kept.addedWhileLocked = false
+                                _ = try? repo.saveNote(id: entry.id, kept)
+                            }
+                            Button("Discard", role: .destructive) { try? repo.delete(entry.id) }
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.footnote)
+                    }
                 }
             }
         }
