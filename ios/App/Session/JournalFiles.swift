@@ -20,7 +20,8 @@ struct JournalFiles {
     var masterWrappedByRecovery: URL { root.appendingPathComponent("keys/master.recovery") }
     /// The database key wrapped by the master key.
     var wrappedDatabaseKey: URL { root.appendingPathComponent("keys/database") }
-    /// Notes written while the journal is locked (later; merged on unlock).
+    /// Notes written while the journal is locked, sealed to the capture
+    /// public key (also kept here); merged on unlock.
     var inbox: URL { root.appendingPathComponent("inbox") }
 
     /// The app's own journal, in Application Support.
@@ -34,7 +35,7 @@ struct JournalFiles {
     /// directory's protection.
     func prepare() throws {
         let manager = FileManager.default
-        for directory in [root, root.appendingPathComponent("keys"), attachments] {
+        for directory in [root, root.appendingPathComponent("keys"), attachments, inbox] {
             try manager.createDirectory(
                 at: directory,
                 withIntermediateDirectories: true,
