@@ -6,6 +6,7 @@ import SwiftUI
 
 struct LockView: View {
     let error: String?
+    var report: Reportable?
     let onUnlock: () -> Void
 
     var body: some View {
@@ -14,6 +15,7 @@ struct LockView: View {
             Text("Your journal is locked.")
             if let error {
                 Text(error).foregroundStyle(.red).multilineTextAlignment(.center)
+                if let report { ReportButton(report: report) }
             }
             Button("Unlock", action: onUnlock).buttonStyle(.borderedProminent)
         }

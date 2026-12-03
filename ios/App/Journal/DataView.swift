@@ -41,6 +41,8 @@ struct DataView: View {
     @AppStorage(FolderSync.key) private var folderSyncOn = false
     @ObservedObject private var folderSync = FolderSync.shared
     @State private var choosingFolder = false
+    /// A report offered under `message`, for failures the user can't fix.
+    @State private var report: Reportable?
 
     var body: some View {
         Form {
@@ -55,7 +57,9 @@ struct DataView: View {
                         Text("Folder: \(name)")
                         switch folderSync.working {
                         case true?: Label("Working", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                        case false?: Text("The last sync didn't work. Check the folder is still there, then tap Sync.").foregroundStyle(.red)
+                        case false?:
+                            Text("The last sync didn't work. Check the folder is still there, then tap Sync.").foregroundStyle(.red)
+                            ReportButton(report: Reportable("sync_failed"))
                         case nil: EmptyView()
                         }
                         Button("Sync", action: syncNow)
@@ -87,11 +91,14 @@ struct DataView: View {
             ) { result in
                 switch result {
                 case .success: message = "Saved, unencrypted. Keep it private and delete it when you're done."
-                case .failure: message = "The export couldn't be saved. Try another place."
+                case let .failure(error):
+                    message = "The export couldn't be saved. Try another place."
+                    report = Reportable("export_save_failed", error: error)
                 }
             }
             if let message {
                 Text(message)
+                if let report { ReportButton(report: report) }
             }
             Section {
                 NavigationLink("Privacy Center") { PrivacyCenterView(repo: repo) }
@@ -116,7 +123,9 @@ struct DataView: View {
         ) { result in
             switch result {
             case .success: message = "Saved. Only your recovery key opens it."
-            case .failure: message = "The export couldn't be saved. Try another place."
+            case let .failure(error):
+                message = "The export couldn't be saved. Try another place."
+                report = Reportable("export_save_failed", error: error)
             }
         }
         .alert("Export without encryption?", isPresented: $warnPlaintext) {
@@ -149,19 +158,23 @@ struct DataView: View {
 
     private func export() {
         message = nil
+        report = nil
         do {
             exporting = ExportDocument(data: try repo.exportArchive(masterWrappedByRecovery: masterWrappedByRecovery()))
         } catch {
             message = "The export couldn't be made. Try again."
+            report = Reportable("export_failed", error: error)
         }
     }
 
     private func exportPlaintext() {
         message = nil
+        report = nil
         do {
             plainExport = ExportDocument(data: try repo.exportPlaintextZip())
         } catch {
             message = "The export couldn't be made. Try again."
+            report = Reportable("export_failed", error: error)
         }
     }
 

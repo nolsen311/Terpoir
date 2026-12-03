@@ -757,9 +757,10 @@ logged decision.
       data"; syncs on unlock and a few seconds after edits, never in the
       background; Android's write and probe rules and `terpoir.key`.
       Restoring a new device from a folder comes later.)
-- [ ] P13. Share cards and problem reports.
-      (2026-12-01, in progress: sharing a session or a product, as a
-      card or text. Left: problem reports.)
+- [x] P13. Share cards and problem reports.
+      (2026-12-01: sharing a session or a product, as a card or text;
+      "Send a report" by email under failures the user can't fix, and a
+      crash's summary from MetricKit offered on the next launch.)
 - [ ] P14. Quick capture: widget, Control Center and lock-screen controls,
       App Shortcuts, and write-only capture while locked.
       (2026-12-01, in progress: the widget, lock-screen widget and
@@ -783,6 +784,12 @@ logged decision.
 
 Ideas the maintainer wants kept, to be designed and scheduled later.
 
+- [ ] iOS builds with Xcode 27 before April 2027, when App Store Connect
+      stops accepting builds made with the iOS 26 SDK (warning 90725 on
+      0.11.1's upload): select Xcode 27 in `ios.yml` and `ios-release.yml`
+      once the `macos-26` image has it, or move to a `macos-27` runner.
+- [ ] Keep each iOS release's debug symbols (dSYM) from the archive job,
+      so a crash report's frames (binary and offset) can be decoded.
 - [ ] Disclosures as information badges (maintainer, 2026-11-02; minor,
       but important for usability): settings pages show each toggle's full
       disclosure text today, which makes them long and busy. Replace the
