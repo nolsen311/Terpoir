@@ -102,7 +102,19 @@ final class TerpoirAppDelegate: NSObject, UIApplicationDelegate {
         SpotWatch.registerCategory()
         // Crash diagnostics from iOS, kept for a report the user can send.
         CrashReports.shared.start()
+        QuickActions.apply()
         return true
+    }
+
+    /// Quick actions reach the scene's delegate.
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = QuickActionSceneDelegate.self
+        return configuration
     }
 
     func application(
@@ -213,6 +225,9 @@ struct PrivacyCenterView: View {
             }
             ToggleCard(toggle: FolderSync.toggle, isOn: isOn(FolderSync.toggle), header: "Sync and keys") { on in
                 set(FolderSync.toggle, on)
+            }
+            ToggleCard(toggle: QuickActions.toggle, isOn: isOn(QuickActions.toggle), header: "Shortcuts") { on in
+                set(QuickActions.toggle, on)
             }
             ToggleCard(toggle: JournalToggles.symptoms, isOn: isOn(JournalToggles.symptoms), header: "Journal") { on in
                 if on { set(JournalToggles.symptoms, true) } else { askingSymptomsOff = true }

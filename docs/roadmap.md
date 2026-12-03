@@ -763,6 +763,11 @@ logged decision.
       crash's summary from MetricKit offered on the next launch.)
 - [ ] P14. Quick capture: widget, Control Center and lock-screen controls,
       App Shortcuts, and write-only capture while locked.
+      (2026-12-01, in progress: the widget, lock-screen widget and
+      Control Center controls (a widget extension, no App Group), Home
+      Screen quick actions with the Shortcuts toggle. Left: write-only
+      capture while locked, and the voice-assistant toggle with App
+      Shortcuts phrases.)
 - [ ] P15. The rest of the Privacy Center: presets and YOLO Mode,
       Spotlight, alternate icons, screen capture protections.
 - [ ] P16. Store screenshots from the real screens (closes I3).
