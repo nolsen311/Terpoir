@@ -266,6 +266,13 @@ secrets of the `app-store` environment only (`docs/design-decisions.md`,
 "Signing keys"). The certificate and profiles expire after a year: make
 new ones as in the first setup and replace the secrets.
 
+**App Store screenshots** (when the screens change): in GitHub, Actions →
+iOS → Run workflow on `main`, with "Draw the App Store screenshots" on.
+The run's `ios-store-screenshots` artifact holds five PNGs from the real
+screens over a demo journal (`ios/StoreScreenshots`), at the largest
+iPhone's size; upload them in App Store Connect under the version's
+iPhone screenshots.
+
 **The widget extension's profile** (quick capture, from 0.12; once):
 1. In the Apple Developer portal, under Identifiers, register an App ID
    `app.terpoir.widgets` (no capabilities needed).
